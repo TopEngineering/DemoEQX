@@ -45,12 +45,12 @@ namespace EQX.TemplateProject.Process
         #region Flags
         private IDInputDevice VirtualInput => _virtualIO.TransferProcessInput;
         private IDOutputDevice VirtualOutput => _virtualIO.TransferProcessOutput;
-        private bool FlagRequestPickCell
+        private bool FlagTransferRequestPickCell
         {
             get => VirtualOutput[(int)ETransferProcessOutput.TRANSFER_REQUEST_PICK_CELL];
             set => VirtualOutput[(int)ETransferProcessOutput.TRANSFER_REQUEST_PICK_CELL] = value;
         }
-        private bool FlagRequestPlaceCell
+        private bool FlagTransferRequestPlaceCell
         {
             get => VirtualOutput[(int)ETransferProcessOutput.TRANSFER_REQUEST_PLACE_CELL];
             set => VirtualOutput[(int)ETransferProcessOutput.TRANSFER_REQUEST_PLACE_CELL] = value;
@@ -121,8 +121,8 @@ namespace EQX.TemplateProject.Process
             switch ((ETransferProcessOriginStep)Step.OriginStep)
             {
                 case ETransferProcessOriginStep.Start:
-                    FlagRequestPickCell = false;
-                    FlagRequestPlaceCell = false;
+                    FlagTransferRequestPickCell = false;
+                    FlagTransferRequestPlaceCell = false;
                     FlagTransferPickDone = false;
                     FlagTransferPlaceDone = false;
                     Log.Debug("Origin Start");
@@ -295,8 +295,8 @@ namespace EQX.TemplateProject.Process
             switch ((ETransferProcessReadyStep)Step.RunStep)
             {
                 case ETransferProcessReadyStep.Start:
-                    FlagRequestPickCell = false;
-                    FlagRequestPlaceCell = false;
+                    FlagTransferRequestPickCell = false;
+                    FlagTransferRequestPlaceCell = false;
                     FlagTransferPickDone = false;
                     FlagTransferPlaceDone = false;
                     Log.Debug("Ready Start");
@@ -497,7 +497,7 @@ namespace EQX.TemplateProject.Process
                         Step.RunStep = (int)ETransferProcessPickStep.ZAxis_MovePickHead2Position;
                         break;
                     }
-                    FlagRequestPickCell = true;
+                    FlagTransferRequestPickCell = true;
                     Wait((int)(_recipeList.CommonRecipe.ProcessHandshakeTimeout * 1000),
                         () => FlagTrayPickCellReady);
                     Step.RunStep++;
@@ -583,10 +583,10 @@ namespace EQX.TemplateProject.Process
                         RaiseAlarm(EAlarm.TrayPickTimeout);
                         return;
                     }
-                    if (FlagRequestPickCell)
+                    if (FlagTransferRequestPickCell)
                     {
                         _pickHead1Done = true;
-                        FlagRequestPickCell = false;
+                        FlagTransferRequestPickCell = false;
                         Wait((int)(_recipeList.CommonRecipe.ProcessHandshakeTimeout * 1000),
                             () => !FlagTrayPickCellReady && !FlagTrayPickDone);
                         break;
@@ -629,7 +629,7 @@ namespace EQX.TemplateProject.Process
                         Step.RunStep = (int)ETransferProcessPickStep.XAxis_MoveInspectVision1;
                         break;
                     }
-                    FlagRequestPickCell = true;
+                    FlagTransferRequestPickCell = true;
                     Wait((int)(_recipeList.CommonRecipe.ProcessHandshakeTimeout * 1000),
                         () => FlagTrayPickCellReady);
                     Step.RunStep++;
@@ -741,10 +741,10 @@ namespace EQX.TemplateProject.Process
                         RaiseAlarm(EAlarm.TrayPickTimeout);
                         return;
                     }
-                    if (FlagRequestPickCell)
+                    if (FlagTransferRequestPickCell)
                     {
                         _pickHead2Done = true;
-                        FlagRequestPickCell = false;
+                        FlagTransferRequestPickCell = false;
                         Wait((int)(_recipeList.CommonRecipe.ProcessHandshakeTimeout * 1000),
                             () => !FlagTrayPickCellReady && !FlagTrayPickDone);
                         break;
@@ -1013,7 +1013,7 @@ namespace EQX.TemplateProject.Process
                         Step.RunStep = (int)ETransferProcessPlaceStep.ZAxis_MovePlaceHead2Position;
                         break;
                     }
-                    FlagRequestPlaceCell = true;
+                    FlagTransferRequestPlaceCell = true;
                     Wait((int)(_recipeList.CommonRecipe.ProcessHandshakeTimeout * 1000),
                         () => FlagTrayPlaceCellReady);
                     Step.RunStep++;
@@ -1127,10 +1127,10 @@ namespace EQX.TemplateProject.Process
                         RaiseAlarm(EAlarm.TrayPlaceTimeout);
                         return;
                     }
-                    if (FlagRequestPlaceCell)
+                    if (FlagTransferRequestPlaceCell)
                     {
                         _placeHead1Done = true;
-                        FlagRequestPlaceCell = false;
+                        FlagTransferRequestPlaceCell = false;
                         Wait((int)(_recipeList.CommonRecipe.ProcessHandshakeTimeout * 1000),
                             () => !FlagTrayPlaceCellReady && !FlagTrayPlaceDone);
                         break;
@@ -1173,7 +1173,7 @@ namespace EQX.TemplateProject.Process
                         Step.RunStep = (int)ETransferProcessPlaceStep.Cylinders2_Down;
                         break;
                     }
-                    FlagRequestPlaceCell = true;
+                    FlagTransferRequestPlaceCell = true;
                     Wait((int)(_recipeList.CommonRecipe.ProcessHandshakeTimeout * 1000),
                         () => FlagTrayPlaceCellReady);
                     Step.RunStep++;
@@ -1287,10 +1287,10 @@ namespace EQX.TemplateProject.Process
                         RaiseAlarm(EAlarm.TrayPlaceTimeout);
                         return;
                     }
-                    if (FlagRequestPlaceCell)
+                    if (FlagTransferRequestPlaceCell)
                     {
                         _placeHead2Done = true;
-                        FlagRequestPlaceCell = false;
+                        FlagTransferRequestPlaceCell = false;
                         Wait((int)(_recipeList.CommonRecipe.ProcessHandshakeTimeout * 1000),
                             () => !FlagTrayPlaceCellReady && !FlagTrayPlaceDone);
                         break;
@@ -1301,8 +1301,8 @@ namespace EQX.TemplateProject.Process
                     break;
                 case ETransferProcessPlaceStep.End:
                     _resumePlace = false;
-                    _pickHead1Done = _pickHead2Done = false;
-                    _placeHead1Done = _placeHead2Done = false;
+                    _pickHead1Done = false;
+                    _placeHead2Done = false;
                     Log.Debug("Place End");
                     Sequence = ESequence.AutoRun;
                     break;
