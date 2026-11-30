@@ -32,10 +32,9 @@ namespace EQX.TemplateProject.MVVM.ViewModels
         {
             if (_navigationStore.CurrentViewModel != this) return;
 
-            for (int i = SelectedInputDeviceIndex * 32; i < SelectedInputDeviceIndex * 32 + 32; i++)
-            {
-                InputList.All[i].RaiseValueUpdated();
-            }
+            foreach (var input in InputList.All)input.RaiseValueUpdated();
+
+            foreach (var output in OutputList.All)output.RaiseValueUpdated();
         }
 
         private int _selectedInputDeviceIndex;

@@ -17,7 +17,7 @@ namespace EQX.TemplateProject.Extensions
             hostBuilder.ConfigureServices((hostContext, services) =>
             {
 #if SIMULATION
-                services.AddKeyedScoped<IDInputDevice>("InputDevice#1", (services, obj) => { return new SimulationInputDevice_ClientMMF<EInput>() { Id = 1, Name = "InDevice1", MaxPin = 500 }; });
+                services.AddKeyedSingleton<IDInputDevice>("InputDevice#1", (services, obj) => new SimulationInputDevice(services.GetRequiredKeyedService<IDOutputDevice>("OutputDevice#1")) { Id = 1, Name = "InDevice1", MaxPin = 500 });
 #else
                 services.AddKeyedScoped<IDInputDevice>("InputDevice#1", (services, obj) =>
                 {
@@ -32,7 +32,7 @@ namespace EQX.TemplateProject.Extensions
 #endif
 
 #if SIMULATION
-                services.AddKeyedScoped<IDOutputDevice>("OutputDevice#1", (services, obj) => { return new SimulationOutputDevice<EOutput>() { Id = 1, Name = "OutDevice1", MaxPin = 500 }; });
+                services.AddKeyedSingleton<IDOutputDevice>("OutputDevice#1", (services, obj) => { return new SimulationOutputDevice<EOutput>() { Id = 1, Name = "OutDevice1", MaxPin = 500 }; });
 #else
                 services.AddKeyedScoped<IDOutputDevice>("OutputDevice#1", (services, obj) =>
                 {
