@@ -6,6 +6,8 @@
              xmlns:local="clr-namespace:EQX.TemplateProject.MVVM.Views"
              xmlns:cvt="clr-namespace:EQX.TemplateProject.Converters"
              xmlns:vm="clr-namespace:EQX.TemplateProject.MVVM.ViewModels"
+             xmlns:teaching="clr-namespace:EQX.TemplateProject.MVVM.ViewModels.Teaching"
+             xmlns:ui="clr-namespace:EQX.UI.Controls;assembly=EQX.UI"
              mc:Ignorable="d"
              Loaded="root_Loaded"
              d:DesignHeight="450"
@@ -13,6 +15,50 @@
              d:DataContext="{d:DesignInstance Type=vm:TeachViewModel}"
              x:Name="root">
     <UserControl.Resources>
+        <DataTemplate DataType="{x:Type teaching:UnitTeachingViewModel}">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+                <StackPanel Margin="12">
+                    <TextBlock Text="{Binding Name}" FontSize="24" FontWeight="Bold" Margin="4,0,4,12"/>
+                    <StackPanel Orientation="Horizontal" Margin="4,0,4,12">
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Name}" Value="Cylinder1 Pick"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding Name}" Value="Cylinder1 Place"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <Button Content="Teach" Command="{Binding TeachCommand}" Padding="20,8" Margin="0,0,8,0"/>
+                        <Button Content="Save" Command="{Binding SaveCommand}" Padding="20,8" Margin="0,0,8,0"/>
+                        <Button Content="Reload" Command="{Binding ReloadCommand}" Padding="20,8"/>
+                    </StackPanel>
+                    <GroupBox Header="X / Y / Z" Margin="4">
+                        <ItemsControl ItemsSource="{Binding Motions}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate><DataTemplate><ui:MotionView Margin="6" CanOrigin="False"/></DataTemplate></ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </GroupBox>
+                    <GroupBox Header="Cylinder 1 / 2 — Up / Down" Margin="4">
+                        <ItemsControl ItemsSource="{Binding Cylinders}" ItemTemplate="{StaticResource CylinderControlDataTemplate}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                    </GroupBox>
+                    <GroupBox Header="Cylinder 1 / 2 - Vacuum / Blow" Margin="4">
+                        <ItemsControl ItemsSource="{Binding Outputs}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate><DataTemplate><ui:DOutputView Margin="6"/></DataTemplate></ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </GroupBox>
+                    <GroupBox Header="Cylinder feedback" Margin="4">
+                        <ItemsControl ItemsSource="{Binding Inputs}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate><DataTemplate><ui:DInputView Margin="6"/></DataTemplate></ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </GroupBox>
+                </StackPanel>
+            </ScrollViewer>
+        </DataTemplate>
         <Style TargetType="{x:Type TabControl}">
             <Setter Property="ItemContainerStyle"
                     Value="{StaticResource AutoWidthTabItemStyle}" />

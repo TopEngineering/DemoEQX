@@ -32,15 +32,24 @@ namespace EQX.TemplateProject.Services.Factories
         #region Private Methods
         private UnitTeachingViewModel CreateVM(string name)
         {
-            switch(name)
+            return new UnitTeachingViewModel(name, _recipeSelector)
             {
-                case "CST Load":
-                    return new UnitTeachingViewModel("CST Load", _recipeSelector);
-                case "CST Unload":
-                    return new UnitTeachingViewModel("CST Unload", _recipeSelector);
-                default:
-                    return new UnitTeachingViewModel("INVALID", _recipeSelector);
-            }
+                Motions = new() { _devices.Motions.TransferXAxis, _devices.Motions.TransferYAxis, _devices.Motions.TransferZAxis },
+                Cylinders = new() { _devices.Cylinders.TransferCylinder1, _devices.Cylinders.TransferCylinder2 },
+                Inputs = new()
+                {
+                    _devices.Inputs.Cylinder1Up, _devices.Inputs.Cylinder1Down,
+                    _devices.Inputs.Cylinder2Up, _devices.Inputs.Cylinder2Down,
+                    _devices.Inputs.Vacuum1On, _devices.Inputs.Vacuum1Blow,
+                    _devices.Inputs.Vacuum2On, _devices.Inputs.Vacuum2Blow
+                },
+                Outputs = new()
+                {
+                    _devices.Outputs.Vacuum1On, _devices.Outputs.Vacuum1Blow,
+                    _devices.Outputs.Vacuum2On, _devices.Outputs.Vacuum2Blow
+                },
+                Recipe = _recipeSelector.CurrentRecipe.TransferRecipe
+            };
         }
         #endregion
 

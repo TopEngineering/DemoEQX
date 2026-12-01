@@ -1008,7 +1008,7 @@ namespace EQX.TemplateProject.Process
                     Step.RunStep++;
                     break;
                 case ETransferProcessPlaceStep.TrayPlace1Request:
-                    if (_placeHead1Done && _recipeList.CommonRecipe.SkipCylinder1)
+                    if (_placeHead1Done || _recipeList.CommonRecipe.SkipCylinder1)
                     {
                         Step.RunStep = (int)ETransferProcessPlaceStep.ZAxis_MovePlaceHead2Position;
                         break;
@@ -1147,18 +1147,29 @@ namespace EQX.TemplateProject.Process
                         break;
                     }
                     double targetz = _recipeList.TransferRecipe.ZAxisPlacePosition + _recipeList.TransferRecipe.Picker2OffsetPlace;
-                    ZAxis.MoveAbs(targetz);
+                    if (!ZAxis.MoveAbs(targetz))
+                    {
+                        RaiseAlarm(EAlarm.TransferZAxis_PlaceTimeout);
+                        return;
+                    }
+#if SIMULATION
+                    Wait(100);
+#else
                     Wait((int)(_recipeList.CommonRecipe.MotionMoveTimeOut * 1000),
                         () => ZAxis.IsOnPosition(targetz));
-                    Log.Debug($"Z Axis Move Place Head 2 Position");
+#endif
+                    Log.Debug($"Z Axis Move Place Head 2 Position: Target={targetz}, Actual={ZAxis.Status.ActualPosition}");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPlaceStep.ZAxis_MovePlaceHead2Position_Wait:
+#if !SIMULATION
                     if(WaitTimeOutOccurred)
                     {
+                        Log.Error($"Z Place Head 2 timeout: Target={_recipeList.TransferRecipe.ZAxisPlacePosition + _recipeList.TransferRecipe.Picker2OffsetPlace}, Actual={ZAxis.Status.ActualPosition}, Moving={ZAxis.Status.IsMotioning}");
                         RaiseAlarm(EAlarm.TransferZAxis_PlaceTimeout);
-                        break;
+                        return;
                     }
+#endif
                     Log.Debug("Z Axis Move Place Head2 Position Done");
                     Step.RunStep++;
                     break;
@@ -1302,6 +1313,8 @@ namespace EQX.TemplateProject.Process
                 case ETransferProcessPlaceStep.End:
                     _resumePlace = false;
                     _pickHead1Done = false;
+                    _pickHead2Done = false;
+                    _placeHead1Done = false;
                     _placeHead2Done = false;
                     Log.Debug("Place End");
                     Sequence = ESequence.AutoRun;
