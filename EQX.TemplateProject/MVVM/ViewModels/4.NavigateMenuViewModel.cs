@@ -156,6 +156,8 @@ namespace EQX.TemplateProject.MVVM.ViewModels
                 buttons.Add(new NavigationButton { Label = "Dev", ViewModelType = typeof(DevViewModel), ImageKey = "square_auto_seleted", DisabledImageKey = "square_auto_normal" });
             }
 
+            buttons.Add(new NavigationButton { Label = "IO Monitoring", ViewModelType = typeof(IOMonitoringViewModel), ImageKey = "image_IO_selected", DisabledImageKey = "image_IO_normal" });
+
             NavigationButtons = buttons;
             OnPropertyChanged(nameof(NavigationButtons));
         }

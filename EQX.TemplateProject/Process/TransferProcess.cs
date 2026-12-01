@@ -511,7 +511,7 @@ namespace EQX.TemplateProject.Process
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.Cylinders1_Down:
-                    _devices.Outputs.Cylinder1Down.Value = true;
+                    Cylinder1.Backward();
                     Log.Debug("Cylinder1 Down");
                     Wait(100);
                     Step.RunStep++;
@@ -533,6 +533,7 @@ namespace EQX.TemplateProject.Process
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.Vacuum1_On:
+                    _devices.Outputs.Vacuum1Blow.Value = false;
                     _devices.Outputs.Vacuum1On.Value = true;
                     Log.Debug("Vacuum1 On");
                     Wait(100);
@@ -551,7 +552,7 @@ namespace EQX.TemplateProject.Process
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.Cylinders1_Up:
-                    _devices.Outputs.Cylinder1Up.Value = true;
+                    Cylinder1.Forward();
 #if !SIMULATION
                     Wait((int)(_recipeList.CommonRecipe.CylinderMoveTimeout * 1000),
                         () => Cylinder1.IsForward);
@@ -648,9 +649,9 @@ namespace EQX.TemplateProject.Process
                         Step.RunStep++;
                         break;
                     }
-                    Log.Debug("Cylinder2 Down");
-                    _devices.Outputs.Cylinder2Down.Value = true;
+                    Cylinder2.Backward();
                     Wait(100);
+                    Log.Debug("Cylinder2 Down");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.Cylinders2_Down_Wait:
@@ -676,6 +677,7 @@ namespace EQX.TemplateProject.Process
                         break;
                     }
                     Log.Debug("Vaccum 2 On");
+                    _devices.Outputs.Vacuum2On.Value = false;
                     _devices.Outputs.Vacuum2On.Value = true;
                     Wait(100);
                     Step.RunStep++;
@@ -703,9 +705,9 @@ namespace EQX.TemplateProject.Process
                         Step.RunStep++;
                         break;
                     }
-                    Log.Debug("Cylinder2 Up");
-                    _devices.Outputs.Cylinder2Up.Value = true;
+                    Cylinder2.Forward();
                     Wait(100);
+                    Log.Debug("Cylinder2 Up");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.Cylinders2_Up_Wait:
@@ -1032,9 +1034,9 @@ namespace EQX.TemplateProject.Process
                         Step.RunStep++;
                         break;
                     }
-                    Log.Debug("Cylinder 1 Down");
-                    _devices.Outputs.Cylinder1Down.Value = true;
+                    Cylinder1.Backward();
                     Wait(100);
+                    Log.Debug("Cylinder 1 Down");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPlaceStep.Cylinders1_Down_Wait:
@@ -1060,6 +1062,7 @@ namespace EQX.TemplateProject.Process
                         break;
                     }
                     Log.Debug("Vaccum 1 Blow On");
+                    _devices.Outputs.Vacuum1On.Value = false;
                     _devices.Outputs.Vacuum1Blow.Value = true;
                     Wait(100);
                     Step.RunStep++;
@@ -1088,9 +1091,9 @@ namespace EQX.TemplateProject.Process
                         Step.RunStep++;
                         break;
                     }
-                    Log.Debug("Cylinder 1 Up");
-                    _devices.Outputs.Cylinder1Up.Value = true;
+                    Cylinder1.Forward();
                     Wait(100);
+                    Log.Debug("Cylinder 1 Up");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPlaceStep.Cylinders1_Up_Wait:
@@ -1203,9 +1206,9 @@ namespace EQX.TemplateProject.Process
                         Step.RunStep++;
                         break;
                     }
-                    Log.Debug("Cylinder 2 Down");
-                    _devices.Outputs.Cylinder2Down.Value = true;
+                    Cylinder2.Backward();
                     Wait(100);
+                    Log.Debug("Cylinder 2 Down");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPlaceStep.Cylinders2_Down_Wait:
@@ -1232,6 +1235,7 @@ namespace EQX.TemplateProject.Process
                         break;
                     }
                     Log.Debug("Vaccum 2 Blow");
+                    _devices.Outputs.Vacuum2On.Value = false;
                     _devices.Outputs.Vacuum2Blow.Value = true;
                     Wait(100);
                     Step.RunStep++;
@@ -1260,9 +1264,9 @@ namespace EQX.TemplateProject.Process
                         Step.RunStep++;
                         break;
                     }
-                    Log.Debug("Cylinder 2 Up");
-                    _devices.Outputs.Cylinder2Up.Value = true;
+                    Cylinder2.Forward();
                     Wait(100);
+                    Log.Debug("Cylinder 2 Up");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPlaceStep.Cylinders2_Up_Wait:
