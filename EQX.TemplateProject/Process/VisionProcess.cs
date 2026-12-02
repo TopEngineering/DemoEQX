@@ -11,8 +11,6 @@ using System.Diagnostics;
 using EQX.TemplateProject.Defines;
 using EQX.TemplateProject.Defines.Cylinder;
 using EQX.TemplateProject.Defines.Devices;
-using EQX.TemplateProject.Defines.Devices.Cylinder;
-using EQX.TemplateProject.Defines.Process.Step.VisionProcess;
 using EQX.TemplateProject.Recipe;
 using System;
 using System.Collections.Generic;
