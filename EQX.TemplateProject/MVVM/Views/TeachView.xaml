@@ -24,8 +24,8 @@
                             <Style TargetType="StackPanel">
                                 <Setter Property="Visibility" Value="Collapsed"/>
                                 <Style.Triggers>
-                                    <DataTrigger Binding="{Binding Name}" Value="Cylinder1 Pick"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
-                                    <DataTrigger Binding="{Binding Name}" Value="Cylinder1 Place"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding Name}" Value="Pick"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding Name}" Value="Place"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </StackPanel.Style>

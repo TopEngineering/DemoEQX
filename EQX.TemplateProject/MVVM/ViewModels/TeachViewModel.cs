@@ -62,8 +62,8 @@ namespace EQX.TemplateProject.MVVM.ViewModels
 
             TeachingUnits = new ObservableCollection<UnitTeachingViewModel>()
             {
-                factory.Create("CST Load"),
-                factory.Create("CST Unload"),
+                factory.Create("Pick"),
+                factory.Create("Place"),
             };
 
             SelectedTeachingUnit = TeachingUnits.First();

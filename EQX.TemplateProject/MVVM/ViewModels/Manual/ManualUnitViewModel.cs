@@ -30,9 +30,9 @@ namespace EQX.TemplateProject.MVVM.ViewModels.Manual
         private double position;
         #endregion
         #region properties
-        public ObservableCollection<ICylinder> Cylinders { get; set; }
-        public ObservableCollection<IMotion> Motions { get; set; }
-        public ObservableCollection<IDInput> Inputs { get; set; }
+        public ObservableCollection<ICylinder> Cylinders { get; set; } = new();
+        public ObservableCollection<IMotion> Motions { get; set; } = new();
+        public ObservableCollection<IDInput> Inputs { get; set; } = new();
         public ObservableCollection<IDOutput> Outputs { get; set; }
         public IRecipe Recipe { get; set; }
 

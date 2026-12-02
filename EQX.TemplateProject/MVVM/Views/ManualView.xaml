@@ -6,66 +6,86 @@
              xmlns:local="clr-namespace:EQX.TemplateProject.MVVM.Views"
              xmlns:vm="clr-namespace:EQX.TemplateProject.MVVM.ViewModels"
              xmlns:manualVM="clr-namespace:EQX.TemplateProject.MVVM.ViewModels.Manual"
+             xmlns:defines="clr-namespace:EQX.TemplateProject.Defines"
              xmlns:uc="clr-namespace:EQX.UI.Controls;assembly=EQX.UI"
              d:DataContext="{d:DesignInstance Type=vm:ManualViewModel}"
              xmlns:uiControls="clr-namespace:EQX.UI.Controls;assembly=EQX.UI"
              mc:Ignorable="d"
              x:Name="root"
-             d:DesignHeight="450"
-             d:DesignWidth="800">
+             d:DesignHeight="850"
+             d:DesignWidth="1400">
     <UserControl.Resources>
-        <Style x:Key="MotionControlButtonStyle" TargetType="Button">
-            <Setter Property="Margin" Value="4" />
-            <Setter Property="MinHeight" Value="48" />
-            <Setter Property="FontSize" Value="16" />
-        </Style>
         <DataTemplate DataType="{x:Type manualVM:ManualUnitViewModel}">
-            <GroupBox Header="Motion Control" Margin="10">
-                <StackPanel Margin="10">
-                    <TextBlock Text="{Binding Name}" FontSize="22" FontWeight="Bold" Margin="0,0,0,12" />
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition />
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-                        <TextBlock Grid.Row="1" Text="Speed (mm/s)" VerticalAlignment="Center" Margin="4" />
-                        <TextBox Grid.Row="1" Grid.Column="1" Margin="4" MinHeight="36"
-                                 Text="{Binding Speed, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" />
-                        <TextBlock Grid.Row="2" Text="Position / Distance (mm)" VerticalAlignment="Center" Margin="4" />
-                        <TextBox Grid.Row="2" Grid.Column="1" Margin="4" MinHeight="36"
-                                 Text="{Binding Position, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" />
-                    </Grid>
-                    <UniformGrid Columns="3" Margin="0,12,0,0">
-                        <Button Content="Servo On" Tag="ServoOnButton" Style="{StaticResource MotionControlButtonStyle}"
-                                Command="{Binding MotionButtonCommand}" CommandParameter="{Binding RelativeSource={RelativeSource Self}}" />
-                        <Button Content="Servo Off" Tag="ServoOffButton" Style="{StaticResource MotionControlButtonStyle}"
-                                Command="{Binding MotionButtonCommand}" CommandParameter="{Binding RelativeSource={RelativeSource Self}}" />
-                        <Button Content="Alarm Reset" Tag="AlarmReset" Style="{StaticResource MotionControlButtonStyle}"
-                                Command="{Binding MotionButtonCommand}" CommandParameter="{Binding RelativeSource={RelativeSource Self}}" />
-                        <Button Content="Jog −" Tag="Jog-Button" Style="{StaticResource MotionControlButtonStyle}"
-                                Command="{Binding MotionButtonCommand}" CommandParameter="{Binding RelativeSource={RelativeSource Self}}"
-                                ClickMode="Press" />
-                        <Button Content="Stop" Tag="StopButton" Background="Tomato" Style="{StaticResource MotionControlButtonStyle}"
-                                Command="{Binding MotionButtonCommand}" CommandParameter="{Binding RelativeSource={RelativeSource Self}}" />
-                        <Button Content="Jog +" Tag="Jog+Button" Style="{StaticResource MotionControlButtonStyle}"
-                                Command="{Binding MotionButtonCommand}" CommandParameter="{Binding RelativeSource={RelativeSource Self}}"
-                                ClickMode="Press" />
-                        <Button Content="Move Inc −" Tag="Inc-Button" Style="{StaticResource MotionControlButtonStyle}"
-                                Command="{Binding MotionButtonCommand}" CommandParameter="{Binding RelativeSource={RelativeSource Self}}" />
-                        <Button Content="Home" Tag="HomeButton"  Background="LightGreen" Style="{StaticResource MotionControlButtonStyle}"
-                                Command="{Binding MotionButtonCommand}" CommandParameter="{Binding RelativeSource={RelativeSource Self}}" />
-                        <Button Content="Move Inc +" Tag="Inc+Button" Style="{StaticResource MotionControlButtonStyle}"
-                                Command="{Binding MotionButtonCommand}" CommandParameter="{Binding RelativeSource={RelativeSource Self}}" />
-                        <Button Content="Move Abs" Tag="JogAbsButton" Style="{StaticResource MotionControlButtonStyle}"
-                                Command="{Binding MotionButtonCommand}" CommandParameter="{Binding RelativeSource={RelativeSource Self}}" />
-                    </UniformGrid>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="16" MaxWidth="1000" HorizontalAlignment="Stretch">
+                    <Border BorderBrush="{StaticResource PrimaryBorderBrush}" BorderThickness="0,0,0,1" Padding="4,4,4,16" Margin="0,0,0,16">
+                        <TextBlock Text="{Binding Name}" FontSize="24" FontWeight="SemiBold"/>
+                    </Border>
+                    <GroupBox Header="Motion Control" Margin="0,0,0,16" Padding="12">
+                        <GroupBox.Style>
+                            <Style TargetType="GroupBox"><Style.Triggers>
+                                <DataTrigger Binding="{Binding Motions.Count}" Value="0"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                            </Style.Triggers></Style>
+                        </GroupBox.Style>
+                        <ItemsControl ItemsSource="{Binding Motions}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel HorizontalAlignment="Center"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate><DataTemplate><uc:MotionView Width="260" Margin="8" CanOrigin="True"/></DataTemplate></ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </GroupBox>
+                    <GroupBox Header="Cylinders" Margin="0,0,0,16" Padding="16">
+                        <GroupBox.Resources>
+                            <Style TargetType="{x:Type uc:CylinderView}">
+                                <Setter Property="Margin" Value="8"/>
+                                <Setter Property="Width" Value="280"/>
+                            </Style>
+                        </GroupBox.Resources>
+                        <GroupBox.Style>
+                            <Style TargetType="GroupBox"><Style.Triggers>
+                                <DataTrigger Binding="{Binding Cylinders.Count}" Value="0"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                            </Style.Triggers></Style>
+                        </GroupBox.Style>
+                        <ItemsControl ItemsSource="{Binding Cylinders}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><WrapPanel HorizontalAlignment="Center"/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                    </GroupBox>
+                    <ItemsControl ItemsSource="{Binding Inputs}" Margin="0,0,0,12" MaxWidth="620" HorizontalAlignment="Stretch">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate><DataTemplate><uc:DInputView Margin="8" MinHeight="48"/></DataTemplate></ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <GroupBox Header="Semi Sequences" Margin="5" Padding="12">
+                        <GroupBox.Style>
+                            <Style TargetType="GroupBox">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Name}" Value="Semi Sequence"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </GroupBox.Style>
+                    <ItemsControl ItemsSource="{Binding SemiAutoSequences}" HorizontalAlignment="Center">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Padding="24,12" MinWidth="240" MinHeight="56" Margin="0,0,0,12"
+                                        Command="{Binding DataContext.SemiAutoCommand, RelativeSource={RelativeSource AncestorType={x:Type local:ManualView}}}"
+                                        CommandParameter="{Binding}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource ActionButtonStyle}">
+                                            <Setter Property="Content" Value="{Binding}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding}" Value="{x:Static defines:ESemiSequence.Inspect}">
+                                                    <Setter Property="Content" Value="Vision Check"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    </GroupBox>
                 </StackPanel>
-            </GroupBox>
+            </ScrollViewer>
         </DataTemplate>
         <Style x:Key="SpinnerDotStyle"
                TargetType="Ellipse">
@@ -80,22 +100,23 @@
         </Style>
     </UserControl.Resources>
     <Grid>
-        <Grid>
+        <Grid Margin="12">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="6*" />
-                <ColumnDefinition Width="1*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="220" />
             </Grid.ColumnDefinitions>
             <Grid>
                 <DockPanel>
                     <ItemsControl ItemsSource="{Binding ManualUnits}"
                                   DockPanel.Dock="Left"
-                                  Width="200">
+                                  Width="180" Margin="0,0,12,0">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <RadioButton Content="{Binding UnitName}"
                                              Command="{Binding DataContext.ManualUnitSelectCommand, RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type UserControl}}}"
                                              CommandParameter="{Binding UnitName}"
                                              GroupName="MANUAL_UNIT_RADIOBUTTON"
+                                             MinHeight="52" Margin="0,0,0,8"
                                              IsChecked="{Binding IsSelected, Mode=TwoWay}"
                                              Style="{StaticResource ButtonLikeRadioButtonStyle}">
                                 </RadioButton>
@@ -108,12 +129,14 @@
                         </ItemsControl.ItemsPanel>
                     </ItemsControl>
                     <ContentControl Content="{Binding CurrentManualUnitViewModel}"
+                                    HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                                     IsEnabled="{Binding MachineStatus.IsStandByProcessMode}" />
                 </DockPanel>
             </Grid>
             <DockPanel Grid.Column="1"
+                       Margin="12,0,0,0" LastChildFill="False"
                        IsEnabled="{Binding MachineStatus.IsStandByProcessMode}">
-                <GroupBox Header="Actual Position (mm)" DockPanel.Dock="Top" Margin="0,0,0,8">
+                <GroupBox Header="Actual Position (mm)" DockPanel.Dock="Top" Margin="0,0,0,16" Padding="8">
                     <ItemsControl ItemsSource="{Binding Devices.Motions.All}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
@@ -128,7 +151,7 @@
                 </GroupBox>
                 <GroupBox Header="MOTION"
                           DockPanel.Dock="Top"
-                          Margin="0 0 0 2">
+                          Margin="0" Padding="8">
                     <StackPanel Orientation="Vertical">
                         <Grid>
                             <Grid.ColumnDefinitions>

@@ -39,6 +39,21 @@ namespace EQX.TemplateProject.Services.Factories
 
         private ManualUnitViewModel CreateVM(string name)
         {
+            if (name == "Semi Sequence")
+                return new ManualUnitViewModel(name)
+                {
+                    SemiAutoSequences = new() { ESemiSequence.Pick, ESemiSequence.Inspect, ESemiSequence.Place }
+                };
+
+            if (name is "Cylinder 1" or "Cylinder 2")
+                return new ManualUnitViewModel(name)
+                {
+                    Cylinders = new() { name == "Cylinder 1" ? _devices.Cylinders.TransferCylinder1 : _devices.Cylinders.TransferCylinder2 },
+                    Inputs = name == "Cylinder 1"
+                        ? new() { _devices.Inputs.Cylinder1Up, _devices.Inputs.Cylinder1Down }
+                        : new() { _devices.Inputs.Cylinder2Up, _devices.Inputs.Cylinder2Down }
+                };
+
             IMotion axis = name switch
             {
                 "X Axis" => _devices.Motions.TransferXAxis,

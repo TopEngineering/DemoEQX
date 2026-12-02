@@ -22,7 +22,7 @@ namespace EQX.TemplateProject.MVVM.ViewModels.Teaching
             RecipeSelector = recipeSelector;
             TeachCommand = new RelayCommand(() =>
             {
-                if (Name is not ("Cylinder1 Pick" or "Cylinder1 Place") || Motions?.Count != 3) return;
+                if (Name is not ("Pick" or "Place") || Motions?.Count != 3) return;
                 double x = Motions[0].Status.ActualPosition;
                 double y = Motions[1].Status.ActualPosition;
                 double z = Motions[2].Status.ActualPosition;
@@ -33,7 +33,7 @@ namespace EQX.TemplateProject.MVVM.ViewModels.Teaching
                 }
                 if (MessageBoxEx.ShowDialog($"Teach {Name}: X={x:F3}, Y={y:F3}, Z={z:F3}?") != true) return;
                 var recipe = RecipeSelector.CurrentRecipe.TransferRecipe;
-                if (Name == "Cylinder1 Pick")
+                if (Name == "Pick")
                     (recipe.XAxisPickPosition, recipe.YAxisPickPosition, recipe.ZAxisPickPosition) = (x, y, z);
                 else
                     (recipe.XAxisPlacePosition, recipe.YAxisPlacePosition, recipe.ZAxisPlacePosition) = (x, y, z);

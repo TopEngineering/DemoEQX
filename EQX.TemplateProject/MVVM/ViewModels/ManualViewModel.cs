@@ -115,6 +115,9 @@ namespace EQX.TemplateProject.MVVM.ViewModels
                 new ManualVMWithSelection("X Axis", true),
                 new ManualVMWithSelection("Y Axis", false),
                 new ManualVMWithSelection("Z Axis", false),
+                new ManualVMWithSelection("Cylinder 1", false),
+                new ManualVMWithSelection("Cylinder 2", false),
+                new ManualVMWithSelection("Semi Sequence", false),
             };
 
             _inoutUpdateTimer = new System.Timers.Timer(100);
@@ -126,7 +129,7 @@ namespace EQX.TemplateProject.MVVM.ViewModels
 
         private void _inoutUpdateTimer_Elapsed(object? sender, System.Timers.ElapsedEventArgs e)
         {
-            if (_navigationStore.CurrentViewModel.GetType() != typeof(ManualViewModel)) return;
+            if (_navigationStore.CurrentViewModel != this) return;
 
             if (_currentManualUnitVM == null) return;
             if (_currentManualUnitVM.Inputs == null) return;
