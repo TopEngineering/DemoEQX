@@ -1,0 +1,39 @@
+<UserControl x:Class="EQX.TemplateProject.MVVM.Views.GrabToolSettingsView"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:vision="clr-namespace:EQX.VisionUI.WPF.Controls;assembly=EQX.VisionUI.WPF"
+ DataContextChanged="Settings_DataContextChanged">
+ <Grid Margin="12">
+  <Grid.ColumnDefinitions><ColumnDefinition Width="380"/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+  <StackPanel>
+   <TextBlock Text="Image source" FontWeight="Bold" Margin="0,0,0,6"/>
+   <ComboBox x:Name="SourceBox" SelectionChanged="SourceBox_SelectionChanged" Margin="0,0,0,12">
+    <ComboBoxItem Content="Image file"/><ComboBoxItem Content="Image folder"/>
+    <ComboBoxItem x:Name="CameraSource" Content="Camera"/>
+   </ComboBox>
+   <StackPanel x:Name="FilePanel">
+    <TextBlock Text="Image path"/>
+    <TextBox x:Name="FilePathBox" Text="{Binding Parameters[ImagePath], Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" Margin="0,4"/>
+    <Button Content="Browse image..." Click="BrowseImage_Click" Padding="10,6"/>
+   </StackPanel>
+   <StackPanel x:Name="FolderPanel" Visibility="Collapsed">
+    <TextBlock Text="Folder path"/>
+    <TextBox Text="{Binding Parameters[FolderPath], Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" Margin="0,4"/>
+    <Button Content="Browse folder..." Click="BrowseFolder_Click" Padding="10,6"/>
+    <vision:NumericUpDown Description="Folder index (starts at 0)" Margin="0,8,0,4"
+                         MinValue="0" Step="1" IsDecimal="False"
+                         ValidationRule="{StaticResource IntergerValidationRule}"
+                         Value="{Binding Parameters[FolderIndex], Mode=TwoWay}"/>
+    <TextBlock Text="Each grab advances to the next image, then wraps to the first." TextWrapping="Wrap" Margin="0,6"/>
+   </StackPanel>
+   <TextBlock x:Name="CameraInfo" TextWrapping="Wrap" Margin="0,12"/>
+   <TextBlock Text="Read mode: Grayscale (Image8Grey)" Margin="0,8"/>
+   <Button x:Name="GrabButton" Content="Grab / Preview" Click="Grab_Click" Padding="12,8" Margin="0,8"/>
+   <TextBlock x:Name="StatusText" TextWrapping="Wrap" Margin="0,8"/>
+   <TextBlock Text="Changes apply to this GrabTool. Save the flow in VisionView to keep them." TextWrapping="Wrap" Margin="0,12"/>
+  </StackPanel>
+  <GroupBox Grid.Column="2" Header="GrabTool output">
+   <Grid Background="#17212B"><Image x:Name="Preview" Stretch="Uniform"/></Grid>
+  </GroupBox>
+ </Grid>
+</UserControl>

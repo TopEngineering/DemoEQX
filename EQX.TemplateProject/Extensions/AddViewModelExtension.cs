@@ -1,7 +1,11 @@
 using EQX.Core.Common;
+using EQX.Core.LightController;
+using EQX.Core.Vision.Algorithms;
+using EQX.Vision.Algorithms;
+using EQX.Vision.LightController;
+using System.IO;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using EQX.TemplateProject.Defines;
 using EQX.TemplateProject.MVVM.ViewModels;
 using EQX.TemplateProject.MVVM.Views;
 
@@ -30,6 +34,9 @@ namespace EQX.TemplateProject.Extensions
                 services.AddViewModel<ManualViewModel>();
                 services.AddViewModel<DataViewModel>();
                 services.AddViewModel<TeachViewModel>();
+                services.AddSingleton<IVisionFlowRepository, VisionFlowRepository>();
+                services.AddSingleton<IVisionToolRepository>(_ => new VisionToolRepository(Path.Combine(AppContext.BaseDirectory, "ToolList.json")));
+                services.AddSingleton<ILightController>(_ => new SimulationLightController(0, "Vision Simulation Light"));
                 services.AddViewModel<VisionViewModel>();
                 services.AddViewModel<IOMonitoringViewModel>();
 

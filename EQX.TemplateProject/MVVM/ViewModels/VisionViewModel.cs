@@ -1,8 +1,368 @@
-﻿using EQX.Core.Common;
+using CommunityToolkit.Mvvm.Input;
+using EQX.Core.Common;
+using EQX.Core.LightController;
+using EQX.Core.Vision.Algorithms;
+using EQX.TemplateProject.Process;
+using EQX.TemplateProject.Recipe;
+using EQX.UI.Controls;
+using EQX.Vision.Algorithms;
+using EQX.Vision.Algorithms.Helpers;
+using log4net;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Win32;
+using OpenCvSharp;
+using OpenCvSharp.WpfExtensions;
+using System.ComponentModel;
+using System.IO;
+using System.Windows;
+using System.Windows.Media.Imaging;
 
 namespace EQX.TemplateProject.MVVM.ViewModels
 {
     public class VisionViewModel : ViewModelBase
     {
+        private readonly RecipeSelector _recipeSelector;
+        private readonly IConfiguration _configuration;
+        private readonly ILightController _light;
+        private readonly IVisionFlowRepository _visionFlowRepository;
+        private bool isSaving;
+        private string busyMessage = string.Empty;
+        private IVisionFlow selectedVisionFlow;
+        private string statusMessage = "Simulation: select Load Image, then Run to test the flow";
+        private BitmapSource? previewImage;
+
+        public IEnumerable<IVisionFlow> VisionFlows => _visionFlowRepository.GetAll();
+        public List<IVisionTool> VisionTools { get; }
+        public MachineStatus MachineStatus { get; }
+        public VisionRecipe Recipe { get; }
+        public string StatusMessage { get => statusMessage; private set => SetProperty(ref statusMessage, value); }
+        public BitmapSource? PreviewImage { get => previewImage; private set => SetProperty(ref previewImage, value); }
+        public string LightStatus => _light.GetLightStatus(1) ? "Simulation Light: ON" : "Simulation Light: OFF";
+        public bool IsBusy => VisionFlows.Any(flow => flow.State == ERunState.Running);
+        public bool CanEdit => MachineStatus.IsStandByProcessMode && !IsBusy && !IsSaving;
+        public bool IsSaving
+        {
+            get => isSaving;
+            private set { if (SetProperty(ref isSaving, value)) OnPropertyChanged(nameof(CanEdit)); }
+        }
+        public string BusyMessage { get => busyMessage; private set => SetProperty(ref busyMessage, value); }
+        public IVisionFlow SelectedVisionFlow
+        {
+            get => selectedVisionFlow;
+            set
+            {
+                if (value == null || !SetProperty(ref selectedVisionFlow, value)) return;
+                RefreshPreview(value);
+            }
+        }
+
+        public IRelayCommand LightOnCommand { get; }
+        public IRelayCommand LightOffCommand { get; }
+        public IRelayCommand SaveSettingsCommand { get; }
+        public IRelayCommand LoadImageCommand { get; }
+        public IRelayCommand SaveFlowCommand { get; }
+        public IRelayCommand LoadFlowCommand { get; }
+        public IRelayCommand ImportFlowCommand { get; }
+        public IRelayCommand ExportFlowCommand { get; }
+
+        public VisionViewModel(RecipeSelector recipeSelector, MachineStatus machineStatus,
+            IConfiguration configuration, IVisionFlowRepository visionFlowRepository,
+            IVisionToolRepository visionToolRepository, ILightController lightController)
+        {
+            Name = "Vision";
+            Log = LogManager.GetLogger(nameof(VisionViewModel));
+            MachineStatus = machineStatus;
+            Recipe = recipeSelector.CurrentRecipe.VisionRecipe;
+            _recipeSelector = recipeSelector;
+            _configuration = configuration;
+            _visionFlowRepository = visionFlowRepository;
+            _light = lightController;
+            VisionTools = visionToolRepository.GetAll().ToList();
+            if (VisionTools.Count == 0)
+                VisionTools.AddRange(new IVisionTool[]
+                {
+                    new InputTool(), new OutputTool(), new GrabTool(), new ShowImageTool(),
+                    new ConvertColorTool(), new ThresholdTool(), new AdaptiveThresholdTool(),
+                    new SmoothingTool(), new ErodeTool(), new DilateTool(), new InRangeTool(), new FindBlobTool(),
+                    new ConvertMatToCogImage(), new ConvertCogImageToMat(),
+                    new EQX.Vision.Algorithms.Tool.CogTool.CognexPMAlignTool(),
+                    new EQX.Vision.Algorithms.Tool.CogTool.CognexFindBlobTool(),
+                    new EQX.Vision.Algorithms.Tool.CogTool.CognexFindLineTool(),
+                    new EQX.Vision.Algorithms.Tool.CogTool.CognexFindCircleTool()
+                });
+            if (!VisionFlows.Any())
+                _visionFlowRepository.Init(new List<IVisionFlow>
+                {
+                    CreateDefaultFlow("Picker 1"), CreateDefaultFlow("Picker 2")
+                });
+            foreach (var flow in VisionFlows)
+            {
+                if (flow is INotifyPropertyChanged observable) observable.PropertyChanged += FlowStateChanged;
+                flow.VisionFlowRunFinished += FlowFinished;
+            }
+            selectedVisionFlow = VisionFlows.First();
+
+            LightOnCommand = new RelayCommand(() => Execute(() => SetLight(true)));
+            LightOffCommand = new RelayCommand(() => Execute(() => SetLight(false)));
+            SaveSettingsCommand = new RelayCommand(() => Execute(() =>
+            {
+                if (!Confirm("Save Vision settings in the current recipe?")) return;
+                Directory.CreateDirectory(Path.GetDirectoryName(GetFlowPath())!);
+                _recipeSelector.Save();
+                SetStatus("Recipe saved");
+            }));
+            LoadImageCommand = new RelayCommand(() => Execute(() =>
+            {
+                var dialog = new OpenFileDialog { Filter = "Images|*.png;*.jpg;*.jpeg;*.bmp;*.tif;*.tiff" };
+                if (dialog.ShowDialog() == true) LoadImageFromFile(dialog.FileName);
+            }));
+            SaveFlowCommand = new AsyncRelayCommand(() => ExecuteAsync("Saving flow...", () => SaveFlowAsync(GetFlowPath())));
+            LoadFlowCommand = new AsyncRelayCommand(() => ExecuteAsync("Loading flow...", () =>
+                Confirm("Reload the current recipe flow and discard unsaved changes?")
+                    ? LoadFlowAsync(GetFlowPath()) : Task.CompletedTask));
+            ImportFlowCommand = new AsyncRelayCommand(() => ExecuteAsync("Importing flow...", () =>
+            {
+                var dialog = new OpenFileDialog { Filter = "Vision flow|*.json" };
+                return dialog.ShowDialog() == true && Confirm("Import flow and discard unsaved changes?")
+                    ? LoadFlowAsync(dialog.FileName) : Task.CompletedTask;
+            }));
+            ExportFlowCommand = new AsyncRelayCommand(() => ExecuteAsync("Exporting flow...", () =>
+            {
+                var dialog = new SaveFileDialog { Filter = "Vision flow|*.json", DefaultExt = ".json", FileName = SelectedVisionFlow.Name.Replace(" ", "") };
+                return dialog.ShowDialog() == true ? SaveFlowAsync(dialog.FileName) : Task.CompletedTask;
+            }));
+            machineStatus.PropertyChanged += MachineStatusChanged;
+            recipeSelector.PropertyChanged += RecipeChanged;
+            LoadRecipeFlows();
+        }
+
+        private void MachineStatusChanged(object? sender, PropertyChangedEventArgs e) => OnPropertyChanged(nameof(CanEdit));
+
+        private void RecipeChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(RecipeSelector.RecipeSetting) && CanEdit) LoadRecipeFlows();
+        }
+
+        public override void Dispose()
+        {
+            MachineStatus.PropertyChanged -= MachineStatusChanged;
+            _recipeSelector.PropertyChanged -= RecipeChanged;
+            foreach (var flow in VisionFlows)
+            {
+                if (flow is INotifyPropertyChanged observable) observable.PropertyChanged -= FlowStateChanged;
+                flow.VisionFlowRunFinished -= FlowFinished;
+            }
+            base.Dispose();
+        }
+
+        private static IVisionFlow CreateDefaultFlow(string name)
+        {
+            var flow = new VisionFlow(name);
+            var grab = new GrabTool();
+            grab.Parameters["IsUseCamera"] = false;
+            flow.VisionTools.Add(grab);
+            flow.FlowDescription.VisionToolDescriptions.Add(new VisionToolDescription(grab, new EQX.Vision.Algorithms.Point(280, 80)));
+            var output = flow.VisionTools.OfType<OutputTool>().Single();
+            flow.VisionToolConnections.Add(new VisionToolConnection(grab.Id, output.Id,
+                grab.Outputs.Keys!.Single(k => k.Key == "Image8Grey").Id,
+                output.Inputs.Keys!.Single(k => k.Key == "Image8Grey").Id));
+            return flow;
+        }
+
+        private void ReplaceFlow(IVisionFlow current, IVisionFlow loaded)
+        {
+            var flows = VisionFlows.ToList();
+            int index = flows.IndexOf(current);
+            if (index < 0) throw new InvalidOperationException("The flow is no longer in the repository.");
+            var selected = SelectedVisionFlow == current ? loaded : SelectedVisionFlow;
+            ((VisionFlow)loaded).Name = current.Name;
+            var camera = current.VisionTools.OfType<GrabTool>().FirstOrDefault()?.Camera;
+            if (camera != null && loaded.VisionTools.OfType<GrabTool>().FirstOrDefault() is { } grab)
+                grab.Camera = camera;
+            if (current is INotifyPropertyChanged old) old.PropertyChanged -= FlowStateChanged;
+            current.VisionFlowRunFinished -= FlowFinished;
+            if (loaded is INotifyPropertyChanged observable) observable.PropertyChanged += FlowStateChanged;
+            loaded.VisionFlowRunFinished += FlowFinished;
+            flows[index] = loaded;
+            _visionFlowRepository.Init(flows);
+            OnPropertyChanged(nameof(VisionFlows));
+            SelectedVisionFlow = selected;
+        }
+
+        private void FlowStateChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName != "State") return;
+            Application.Current.Dispatcher.BeginInvoke(() =>
+            {
+                OnPropertyChanged(nameof(IsBusy));
+                OnPropertyChanged(nameof(CanEdit));
+            });
+        }
+
+        private void FlowFinished(object sender, IObjectCollection outputs)
+        {
+            Application.Current.Dispatcher.BeginInvoke(() =>
+            {
+                var flow = (IVisionFlow)sender;
+                if (flow != SelectedVisionFlow) return;
+                var error = flow.VisionTools.FirstOrDefault(t => !string.IsNullOrEmpty(t.ErrorMessage))?.ErrorMessage;
+                StatusMessage = !string.IsNullOrEmpty(error) ? $"Tool error: {error}"
+                    : flow.State != ERunState.Done ? $"Flow error: {flow.ErrorMessage}"
+                    : "Flow completed";
+                if (string.IsNullOrEmpty(error) && flow.State == ERunState.Done) Log.Info($"Flow '{flow.Name}' completed in {flow.ExecuteTime} ms.");
+                else Log.Error($"Flow '{flow.Name}' failed: {StatusMessage}");
+                RefreshPreview(flow);
+                OnPropertyChanged(nameof(IsBusy));
+                OnPropertyChanged(nameof(CanEdit));
+            });
+        }
+
+        private void RefreshPreview(IVisionFlow flow)
+        {
+            var outputs = flow.Outputs.Keys;
+            var annotated = outputs?.FirstOrDefault(k => k.Key == "AnnotatedImage")?.Value as Mat;
+            var gray = outputs?.FirstOrDefault(k => k.Type == typeof(Image8Grey))?.Value as Image8Grey;
+            SetPreview(annotated is { IsDisposed: false } && !annotated.Empty() ? annotated
+                : gray is { IsDisposed: false, Width: > 0 } ? gray.ToMat() : null);
+        }
+
+        private void SetPreview(Mat? image)
+        {
+            PreviewImage = null;
+            if (image == null || image.IsDisposed || image.Empty()) return;
+            var bitmap = image.ToBitmapSource();
+            bitmap.Freeze();
+            PreviewImage = bitmap;
+        }
+
+        public void LoadImageFromFile(string path)
+        {
+            if (!CanEdit) return;
+            using var image = Cv2.ImRead(path, ImreadModes.Grayscale);
+            if (image.Empty()) throw new InvalidOperationException("Could not read the selected image.");
+            var grab = SelectedVisionFlow.VisionTools.OfType<GrabTool>().FirstOrDefault()
+                ?? throw new InvalidOperationException("The flow has no GrabTool. Add a GrabTool from ToolList first.");
+            grab.Parameters["IsUseCamera"] = false;
+            grab.Parameters["IsUseFolder"] = false;
+            grab.Parameters["IsUseDataBase"] = true;
+            grab.Parameters["ReadMode"] = ImreadModes.Grayscale;
+            grab.Parameters["ImagePath"] = Path.GetFullPath(path);
+            SetPreview(image);
+            SetStatus($"{SelectedVisionFlow.Name}: {Path.GetFileName(path)}. Select Run to execute the flow.");
+        }
+
+        public void SaveFlowToFile(string path)
+        {
+            if (!CanEdit) return;
+            WriteFlow(SelectedVisionFlow, path);
+            SetStatus($"Flow '{SelectedVisionFlow.Name}' saved: {path}");
+        }
+
+        private static void WriteFlow(IVisionFlow flow, string path)
+        {
+            if (flow is VisionFlow editable && !editable.CompileScript().Success)
+                throw new InvalidOperationException($"Cannot save the flow because its script is invalid: {flow.ErrorMessage}");
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+            string temporary = path + ".tmp";
+            try
+            {
+                SerializeHelper.SaveVisionFlow(flow, temporary);
+                File.Move(temporary, path, true);
+            }
+            finally { if (File.Exists(temporary)) File.Delete(temporary); }
+        }
+
+        public void LoadFlowFromFile(string path)
+        {
+            if (!CanEdit) return;
+            var flow = SerializeHelper.LoadVisionFlow(path);
+            ApplyLoadedFlow(flow, path);
+        }
+
+        private void ApplyLoadedFlow(IVisionFlow flow, string path)
+        {
+            ReplaceFlow(SelectedVisionFlow, flow);
+            SetStatus($"Flow '{SelectedVisionFlow.Name}' loaded: {path}. Check the GrabTool image path after moving files.");
+        }
+
+        private async Task SaveFlowAsync(string path)
+        {
+            var flow = SelectedVisionFlow;
+            await Task.Run(() => WriteFlow(flow, path));
+            SetStatus($"Flow '{flow.Name}' saved: {path}");
+        }
+
+        private async Task LoadFlowAsync(string path) =>
+            ApplyLoadedFlow(await Task.Run(() => SerializeHelper.LoadVisionFlow(path)), path);
+
+        private static bool Confirm(string message) => MessageBoxEx.ShowDialog(message) == true;
+
+        private void Execute(Action action)
+        {
+            if (!CanEdit) return;
+            try { action(); }
+            catch (Exception ex) { ReportError(ex); }
+        }
+
+        private async Task ExecuteAsync(string message, Func<Task> action)
+        {
+            if (!CanEdit) return;
+            IsSaving = true;
+            BusyMessage = message;
+            try { await action(); }
+            catch (Exception ex) { ReportError(ex); }
+            finally { IsSaving = false; BusyMessage = string.Empty; }
+        }
+
+        private void SetLight(bool enabled)
+        {
+            if (!_light.IsConnected && !_light.Connect())
+                throw new InvalidOperationException("Could not connect to the light controller.");
+            bool updated;
+            if (enabled)
+                updated = _light.SetLightLevel(1, Recipe.UnderVision_LightLevel) && _light.SetLightStatus(1, true);
+            else
+                updated = _light.SetLightStatus(1, false) && _light.SetLightLevel(1, 0);
+            if (!updated)
+                throw new InvalidOperationException("Could not update the light controller.");
+            OnPropertyChanged(nameof(LightStatus));
+            SetStatus($"Simulation light {(enabled ? "ON" : "OFF")}, level {(enabled ? Recipe.UnderVision_LightLevel : 0)}.");
+        }
+
+        private void SetStatus(string message)
+        {
+            StatusMessage = message;
+            Log.Info(message);
+        }
+
+        private void ReportError(Exception exception)
+        {
+            StatusMessage = $"Vision operation failed: {exception.GetBaseException().Message}";
+            Log.Error("Vision operation failed.", exception);
+        }
+
+        private string GetFlowPath(string? head = null)
+        {
+            string? root = _configuration["Folders:RecipeFolder"];
+            string? recipe = _recipeSelector.RecipeSetting.CurrentRecipe;
+            if (string.IsNullOrWhiteSpace(root) || string.IsNullOrWhiteSpace(recipe))
+                throw new InvalidOperationException("No recipe selected. Select a recipe in Data or use Export Flow to save a separate file.");
+            return Path.Combine(root, recipe, "VisionFlow", (head ?? SelectedVisionFlow.Name).Replace(" ", "") + ".json");
+        }
+
+        private void LoadRecipeFlows()
+        {
+            if (string.IsNullOrWhiteSpace(_recipeSelector.RecipeSetting.CurrentRecipe)) return;
+            foreach (var current in VisionFlows)
+            {
+                try
+                {
+                    string path = GetFlowPath(current.Name);
+                    ReplaceFlow(current, File.Exists(path) ? SerializeHelper.LoadVisionFlow(path) : CreateDefaultFlow(current.Name));
+                }
+                catch (Exception ex) { ReportError(new InvalidOperationException($"Could not load flow '{current.Name}'.", ex)); }
+            }
+            PreviewImage = null;
+        }
     }
 }

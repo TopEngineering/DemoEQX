@@ -1,14 +1,9 @@
 using CommunityToolkit.Mvvm.Input;
 using EQX.Core.Common;
-using EQX.UI.Language;
 using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using System.Windows.Input;
-using System.Windows.Navigation;
 
 namespace EQX.TemplateProject.MVVM.ViewModels
 {
@@ -158,6 +153,7 @@ namespace EQX.TemplateProject.MVVM.ViewModels
 
             buttons.Add(new NavigationButton { Label = "IO Monitoring", ViewModelType = typeof(IOMonitoringViewModel), ImageKey = "image_IO_selected", DisabledImageKey = "image_IO_normal" });
 
+            buttons.Add(new NavigationButton { Label = "Vision", ViewModelType = typeof(VisionViewModel), ImageKey = "image_camera_selected", DisabledImageKey = "image_camera_normal_light" });
             NavigationButtons = buttons;
             OnPropertyChanged(nameof(NavigationButtons));
         }

@@ -17,8 +17,9 @@ namespace EQX.TemplateProject.Recipe
             get => underCameraExposureTime;
             set
             {
-                OnRecipeChanged(underCameraExposureTime, value);
-                underCameraExposureTime = value;
+                if (!double.IsFinite(value) || value < 0 || value > 30000)
+                    throw new ArgumentOutOfRangeException(nameof(value), "Exposure Time: 0–30000 µs.");
+                SetRecipe(ref underCameraExposureTime, value);
             }
         }
 
@@ -29,8 +30,9 @@ namespace EQX.TemplateProject.Recipe
             get => underVisionLightLevel;
             set
             {
-                OnRecipeChanged(underVisionLightLevel, value);
-                underVisionLightLevel = value;
+                if (value < 0 || value > 255)
+                    throw new ArgumentOutOfRangeException(nameof(value), "Light Value: 0–255.");
+                SetRecipe(ref underVisionLightLevel, value);
             }
         }
 
@@ -39,11 +41,7 @@ namespace EQX.TemplateProject.Recipe
         public double UnderVision_PixelSize
         {
             get => underVisionPixelSize;
-            set
-            {
-                OnRecipeChanged(underVisionPixelSize, value);
-                underVisionPixelSize = value;
-            }
+            set => SetRecipe(ref underVisionPixelSize, value);
         }
 
         [SingleRecipeDescription(Description = "Vision Retry Count", Unit = "times")]
@@ -51,11 +49,7 @@ namespace EQX.TemplateProject.Recipe
         public int RetryCount
         {
             get => retryCount;
-            set
-            {
-                OnRecipeChanged(retryCount, value);
-                retryCount = value;
-            }
+            set => SetRecipe(ref retryCount, value);
         }
 
         [SingleRecipeDescription(Description = "Light Controller COM Port", Unit = "COM")]
@@ -63,11 +57,7 @@ namespace EQX.TemplateProject.Recipe
         public uint LightComport
         {
             get => lightComport;
-            set
-            {
-                OnRecipeChanged(lightComport, value);
-                lightComport = value;
-            }
+            set => SetRecipe(ref lightComport, value);
         }
 
     }
