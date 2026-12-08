@@ -15,7 +15,11 @@ namespace EQX.TemplateProject.Extensions
         {
             hostBuilder.ConfigureServices((hostContext, services) =>
             {
+#if SIMULATION
+                services.AddSingleton(_ => new UserStore { Permission = EPermission.SuperUser });
+#else
                 services.AddSingleton<UserStore>();
+#endif
                 services.AddSingleton<CVisionAlignResults>();
                 services.AddSingleton<CellStatusToColorConverter>();
 

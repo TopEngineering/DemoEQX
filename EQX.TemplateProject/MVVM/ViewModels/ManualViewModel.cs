@@ -91,6 +91,8 @@ namespace EQX.TemplateProject.MVVM.ViewModels
 
                     if (o is ESemiSequence sequence == false) return;
 
+                    if (MessageBoxEx.ShowDialog($"Do you want to Run {sequence} ?", (string)Application.Current.Resources["str_Confirm"]) != true)
+                        return;
                     MachineStatus.OPCommand = EOperationCommand.SemiAuto;
                     MachineStatus.SemiAutoSequence = sequence;
                 });
@@ -112,12 +114,9 @@ namespace EQX.TemplateProject.MVVM.ViewModels
 
             ManualUnits = new ObservableCollection<ManualVMWithSelection>()
             {
-                new ManualVMWithSelection("X Axis", true),
-                new ManualVMWithSelection("Y Axis", false),
-                new ManualVMWithSelection("Z Axis", false),
-                new ManualVMWithSelection("Cylinder 1", false),
-                new ManualVMWithSelection("Cylinder 2", false),
-                new ManualVMWithSelection("Semi Sequence", false),
+                new ManualVMWithSelection("Transfer", true),
+                new ManualVMWithSelection("Tray", false),
+                new ManualVMWithSelection("Vision", false),
             };
 
             _inoutUpdateTimer = new System.Timers.Timer(100);
@@ -132,12 +131,29 @@ namespace EQX.TemplateProject.MVVM.ViewModels
             if (_navigationStore.CurrentViewModel != this) return;
 
             if (_currentManualUnitVM == null) return;
-            if (_currentManualUnitVM.Inputs == null) return;
-            if (_currentManualUnitVM.Inputs.Count <= 0) return;
 
-            foreach (var input in _currentManualUnitVM.Inputs)
+            if (_currentManualUnitVM.Inputs != null)
             {
-                input.RaiseValueUpdated();
+                foreach (var input in _currentManualUnitVM.Inputs)
+                {
+                    input.RaiseValueUpdated();
+                }
+            }
+
+            if (_currentManualUnitVM.Outputs != null)
+            {
+                foreach (var output in _currentManualUnitVM.Outputs)
+                {
+                    output.RaiseValueUpdated();
+                }
+            }
+
+            if (_currentManualUnitVM.Cylinders != null)
+            {
+                foreach (var cylinder in _currentManualUnitVM.Cylinders)
+                {
+                    cylinder.UpdateIOStatus();
+                }
             }
         }
         #endregion

@@ -4,137 +4,229 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:local="clr-namespace:EQX.TemplateProject.MVVM.Views"
-             xmlns:cvt="clr-namespace:EQX.TemplateProject.Converters"
              xmlns:vm="clr-namespace:EQX.TemplateProject.MVVM.ViewModels"
              xmlns:teaching="clr-namespace:EQX.TemplateProject.MVVM.ViewModels.Teaching"
-             xmlns:ui="clr-namespace:EQX.UI.Controls;assembly=EQX.UI"
+             xmlns:uiControls="clr-namespace:EQX.UI.Controls;assembly=EQX.UI"
              mc:Ignorable="d"
              Loaded="root_Loaded"
-             d:DesignHeight="450"
-             d:DesignWidth="800"
+             d:DesignHeight="850"
+             d:DesignWidth="1400"
              d:DataContext="{d:DesignInstance Type=vm:TeachViewModel}"
              x:Name="root">
     <UserControl.Resources>
-        <DataTemplate DataType="{x:Type teaching:UnitTeachingViewModel}">
-            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
-                <StackPanel Margin="12">
-                    <TextBlock Text="{Binding Name}" FontSize="24" FontWeight="Bold" Margin="4,0,4,12"/>
-                    <StackPanel Orientation="Horizontal" Margin="4,0,4,12">
-                        <StackPanel.Style>
-                            <Style TargetType="StackPanel">
-                                <Setter Property="Visibility" Value="Collapsed"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding Name}" Value="Pick"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
-                                    <DataTrigger Binding="{Binding Name}" Value="Place"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </StackPanel.Style>
-                        <Button Content="Teach" Command="{Binding TeachCommand}" Padding="20,8" Margin="0,0,8,0"/>
-                        <Button Content="Save" Command="{Binding SaveCommand}" Padding="20,8" Margin="0,0,8,0"/>
-                        <Button Content="Reload" Command="{Binding ReloadCommand}" Padding="20,8"/>
-                    </StackPanel>
-                    <GroupBox Header="X / Y / Z" Margin="4">
-                        <ItemsControl ItemsSource="{Binding Motions}">
-                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate><DataTemplate><ui:MotionView Margin="6" CanOrigin="False"/></DataTemplate></ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </GroupBox>
-                    <GroupBox Header="Cylinder 1 / 2 — Up / Down" Margin="4">
-                        <ItemsControl ItemsSource="{Binding Cylinders}" ItemTemplate="{StaticResource CylinderControlDataTemplate}">
-                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                        </ItemsControl>
-                    </GroupBox>
-                    <GroupBox Header="Cylinder 1 / 2 - Vacuum / Blow" Margin="4">
-                        <ItemsControl ItemsSource="{Binding Outputs}">
-                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate><DataTemplate><ui:DOutputView Margin="6"/></DataTemplate></ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </GroupBox>
-                    <GroupBox Header="Cylinder feedback" Margin="4">
-                        <ItemsControl ItemsSource="{Binding Inputs}">
-                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate><DataTemplate><ui:DInputView Margin="6"/></DataTemplate></ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </GroupBox>
-                </StackPanel>
-            </ScrollViewer>
-        </DataTemplate>
-        <Style TargetType="{x:Type TabControl}">
-            <Setter Property="ItemContainerStyle"
-                    Value="{StaticResource AutoWidthTabItemStyle}" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="TabControl">
-                        <Grid ClipToBounds="True"
-                              KeyboardNavigation.TabNavigation="Local">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="200" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-
-                            <!-- Header trong cột tab -->
-                            <Border Grid.Column="0"
-                                    Grid.Row="0"
-                                    Background="Transparent"
-                                    Padding="10,8"
-                                    Margin="0,0,0,5">
-                                <TextBlock Text="Unit"
-                                           FontSize="16"
-                                           FontWeight="Bold"
-                                           Foreground="Black"
-                                           HorizontalAlignment="Center" />
-                            </Border>
-
-                            <!-- Tab items -->
-                            <UniformGrid Columns="1"
-                                         Rows="20"
-                                         IsItemsHost="True"
-                                         Grid.Column="0"
-                                         Grid.Row="1" />
-
-                            <!-- Content area -->
-                            <Border Grid.Column="1"
-                                    Grid.Row="0"
-                                    Grid.RowSpan="2"
-                                    BorderBrush="{TemplateBinding BorderBrush}"
-                                    BorderThickness="{TemplateBinding BorderThickness}"
-                                    KeyboardNavigation.DirectionalNavigation="Contained">
-                                <ContentPresenter x:Name="PART_SelectedContentHost"
-                                                  ContentSource="SelectedContent"
-                                                  Margin="{TemplateBinding Padding}" />
-                            </Border>
-                        </Grid>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
+        <Style TargetType="{x:Type uiControls:CylinderSimpleView}">
+            <Setter Property="Width" Value="250" />
+            <Setter Property="Height" Value="70" />
         </Style>
 
+        <DataTemplate x:Key="TeachUnitTemplate" DataType="{x:Type teaching:UnitTeachingViewModel}">
+            <GroupBox Header="{Binding Name}"
+                      Margin="0">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.8*" />
+                        <ColumnDefinition Width="1.8*" />
+                        <ColumnDefinition Width="2*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="1.5*" />
+                        <RowDefinition Height="2*" />
+                    </Grid.RowDefinitions>
+
+                    <!-- POSITION TABLE -->
+                    <GroupBox Grid.ColumnSpan="2"
+                              Header="{Binding SelectedGroupedPosition.Name}"
+                              Style="{x:Null}"
+                              FontWeight="Bold">
+                        <uiControls:PositionPointGridView ItemsSource="{Binding SelectedGroupedPosition.Points}" />
+                    </GroupBox>
+
+                    <!-- POSITION SELECTION -->
+                    <GroupBox Grid.Row="1"
+                              FontWeight="Bold"
+                              Header="Teaching Position"
+                              Style="{x:Null}">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding GroupedPositions}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Margin="3"
+                                                Height="50"
+                                                Content="{Binding Name}"
+                                                Command="{Binding DataContext.TeachingPositionButtonCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                CommandParameter="{Binding .}">
+                                            <Button.Style>
+                                                <Style TargetType="Button"
+                                                       BasedOn="{StaticResource {x:Type Button}}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Value="True">
+                                                            <DataTrigger.Binding>
+                                                                <MultiBinding Converter="{StaticResource EqualityConverter}">
+                                                                    <Binding />
+                                                                    <Binding Path="DataContext.SelectedGroupedPosition"
+                                                                             RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                                                                </MultiBinding>
+                                                            </DataTrigger.Binding>
+                                                            <Setter Property="Background"
+                                                                    Value="LightGreen" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </GroupBox>
+
+                    <!-- MOTION MOVING -->
+                    <GroupBox Grid.Row="1"
+                              Grid.Column="1"
+                              FontWeight="Bold"
+                              Header="Motion Moving"
+                              Style="{x:Null}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <UniformGrid Columns="1"
+                                         Margin="0 5 0 0"
+                                         VerticalAlignment="Top">
+                                <UniformGrid Columns="2"
+                                             Height="50"
+                                             IsEnabled="{Binding DataContext.MachineStatus.IsStandByProcessMode, RelativeSource={RelativeSource AncestorType={x:Type local:TeachView}}}">
+                                    <Button Command="{Binding MoveToTarget}"
+                                            Content="Move to Target"
+                                            Margin="2" />
+                                    <Button Content="Save Current to Target"
+                                            Command="{Binding SaveCurrentToTarget}"
+                                            Margin="2" />
+                                </UniformGrid>
+                                <Button Height="50"
+                                        Command="{Binding StopCommand}"
+                                        IsEnabled="True"
+                                        Content="STOP"
+                                        Margin="2" />
+                            </UniformGrid>
+
+                            <uiControls:IncControlView Grid.Row="1"
+                                                       IsEnabled="{Binding DataContext.MachineStatus.IsStandByProcessMode, RelativeSource={RelativeSource AncestorType={x:Type local:TeachView}}}"
+                                                       ItemsSource="{Binding SelectedGroupedPosition.Points}"
+                                                       IncStep="{Binding IncStep, Mode=TwoWay}" />
+
+                            <uiControls:JogControlView Grid.Row="2"
+                                                       IsEnabled="{Binding DataContext.MachineStatus.IsStandByProcessMode, RelativeSource={RelativeSource AncestorType={x:Type local:TeachView}}}"
+                                                       ItemsSource="{Binding SelectedGroupedPosition.Points}"
+                                                       JogSpeedItemsSource="{Binding JogSpeedLevels}"
+                                                       SelectedJogSpeed="{Binding SelectedJogSpeed}" />
+
+                            <UniformGrid Grid.Row="3"
+                                         Columns="2"
+                                         Height="42"
+                                         Margin="0 5 0 0"
+                                         IsEnabled="{Binding DataContext.MachineStatus.IsStandByProcessMode, RelativeSource={RelativeSource AncestorType={x:Type local:TeachView}}}">
+                                <Button Background="LightBlue"
+                                        Command="{Binding SaveCommand}"
+                                        Content="Save"
+                                        Margin="2" />
+                                <Button Background="Coral"
+                                        Command="{Binding ReloadCommand}"
+                                        Content="Cancel"
+                                        Margin="2" />
+                            </UniformGrid>
+                        </Grid>
+                    </GroupBox>
+
+                    <!-- CYLINDERS VIEW -->
+                    <GroupBox Style="{StaticResource TextBlockHeaderGroupBox}"
+                              FontSize="14"
+                              Grid.Row="0"
+                              Grid.Column="2"
+                              FontWeight="Bold"
+                              IsEnabled="{Binding DataContext.MachineStatus.IsStandByProcessMode, RelativeSource={RelativeSource AncestorType={x:Type local:TeachView}}}"
+                              Header="Cylinders">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <ItemsControl ItemsSource="{Binding Cylinders}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <uiControls:CylinderSimpleView />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </GroupBox>
+
+                    <!-- OUTPUTS (VACUUM / BLOW) VIEW -->
+                    <GroupBox Style="{StaticResource TextBlockHeaderGroupBox}"
+                              FontSize="14"
+                              Grid.Row="1"
+                              Grid.Column="2"
+                              FontWeight="Bold"
+                              IsEnabled="{Binding DataContext.MachineStatus.IsStandByProcessMode, RelativeSource={RelativeSource AncestorType={x:Type local:TeachView}}}"
+                              Header="Outputs (Vacuum / Blow)">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <ItemsControl ItemsSource="{Binding Outputs}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Vertical" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <uiControls:DOutputView Margin="3" MinHeight="48" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </GroupBox>
+                </Grid>
+            </GroupBox>
+        </DataTemplate>
     </UserControl.Resources>
-    <Grid>
-        <DockPanel>
+
+    <DockPanel Margin="8">
+        <!-- LEFT UNIT SELECTOR BAR -->
+        <GroupBox DockPanel.Dock="Left"
+                  Width="185"
+                  Margin="0,0,8,0"
+                  Header="Unit"
+                  Style="{StaticResource TextBlockHeaderGroupBox}">
             <ItemsControl ItemsSource="{Binding TeachingUnits}"
-                          DockPanel.Dock="Left"
-                          Width="200">
+                          Margin="2">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <RadioButton Content="{Binding Name}"
-                                     Command="{Binding DataContext.GetTeachingUnitViewModel, RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type UserControl}}}"
+                                     Command="{Binding DataContext.GetTeachingUnitViewModel, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
                                      CommandParameter="{Binding .}"
-                                     GroupName="MANUAL_UNIT_RADIOBUTTON"
+                                     GroupName="TEACH_UNIT_RADIOBUTTON"
+                                     MinHeight="56"
+                                     FontSize="16"
+                                     Margin="0,0,0,8"
                                      IsChecked="{Binding IsSelected, Mode=TwoWay}"
-                                     Style="{StaticResource ButtonLikeRadioButtonStyle}">
-                        </RadioButton>
+                                     Style="{StaticResource ButtonLikeRadioButtonStyle}" />
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
-                        <UniformGrid Columns="1" />
+                        <StackPanel Orientation="Vertical" />
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
             </ItemsControl>
-            <ContentControl Content="{Binding SelectedTeachingUnit}"
-                            IsEnabled="{Binding MachineStatus.IsStandByProcessMode}" />
-        </DockPanel>
-    </Grid>
+        </GroupBox>
 
+        <!-- RIGHT TEACH CONTENT-->
+        <ContentControl Content="{Binding SelectedTeachingUnit}"
+                        ContentTemplate="{StaticResource TeachUnitTemplate}"
+                        HorizontalContentAlignment="Stretch"
+                        VerticalContentAlignment="Stretch" />
+    </DockPanel>
 </UserControl>

@@ -1,9 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Collections.ObjectModel;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿using System.Collections.ObjectModel;
 using System.Timers;
 using System.Windows;
 using System.Windows.Controls;
@@ -14,7 +9,6 @@ using EQX.Core.Common;
 using EQX.Core.InOut;
 using EQX.Core.Motion;
 using EQX.Core.Recipe;
-using EQX.InOut;
 using EQX.UI.Controls;
 using Microsoft.Extensions.DependencyInjection;
 using EQX.TemplateProject.Defines;
@@ -33,10 +27,10 @@ namespace EQX.TemplateProject.MVVM.ViewModels.Manual
         public ObservableCollection<ICylinder> Cylinders { get; set; } = new();
         public ObservableCollection<IMotion> Motions { get; set; } = new();
         public ObservableCollection<IDInput> Inputs { get; set; } = new();
-        public ObservableCollection<IDOutput> Outputs { get; set; }
+        public ObservableCollection<IDOutput> Outputs { get; set; } = new();
         public IRecipe Recipe { get; set; }
 
-        public ObservableCollection<ESemiSequence> SemiAutoSequences { get; set; }
+        public ObservableCollection<ESemiSequence> SemiAutoSequences { get; set; } = new();
         public string Name { get; init; }
         public ImageSource Image { get; set; }
 
@@ -67,7 +61,7 @@ namespace EQX.TemplateProject.MVVM.ViewModels.Manual
         public double Speed
         {
             get => speed;
-            set 
+            set
             {
                 if (speed == value) return;
                 speed = value;
@@ -84,7 +78,6 @@ namespace EQX.TemplateProject.MVVM.ViewModels.Manual
                 OnPropertyChanged();
             }
         }
-            
         #endregion
         #region Commands
         public ICommand CylinderForwardCommand

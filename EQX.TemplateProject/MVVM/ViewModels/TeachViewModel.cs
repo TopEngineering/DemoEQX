@@ -17,11 +17,11 @@ namespace EQX.TemplateProject.MVVM.ViewModels
 
         public UnitTeachingViewModel SelectedTeachingUnit
         {
-            get 
+            get
             {
-                return selectedTeachingUnit; 
+                return selectedTeachingUnit;
             }
-            set 
+            set
             {
                 selectedTeachingUnit = value;
                 OnPropertyChanged(nameof(SelectedTeachingUnit));
@@ -40,7 +40,7 @@ namespace EQX.TemplateProject.MVVM.ViewModels
             {
                 return new RelayCommand<object>((teachingUnit) =>
                 {
-                    if(teachingUnit is UnitTeachingViewModel unitTeachingViewModel)
+                    if (teachingUnit is UnitTeachingViewModel unitTeachingViewModel)
                     {
                         if (SelectedTeachingUnit.Name == unitTeachingViewModel.Name) return;
 
@@ -62,8 +62,7 @@ namespace EQX.TemplateProject.MVVM.ViewModels
 
             TeachingUnits = new ObservableCollection<UnitTeachingViewModel>()
             {
-                factory.Create("Pick"),
-                factory.Create("Place"),
+                factory.Create("Transfer"),
             };
 
             SelectedTeachingUnit = TeachingUnits.First();
@@ -79,15 +78,31 @@ namespace EQX.TemplateProject.MVVM.ViewModels
             if (_navigationStore.CurrentViewModel.GetType() != typeof(TeachViewModel)) return;
 
             if (SelectedTeachingUnit == null) return;
-            if (SelectedTeachingUnit.Inputs == null) return;
-            if (SelectedTeachingUnit.Inputs.Count <= 0) return;
 
-            foreach (var input in SelectedTeachingUnit.Inputs)
+            if (SelectedTeachingUnit.Inputs != null)
             {
-                input.RaiseValueUpdated();
+                foreach (var input in SelectedTeachingUnit.Inputs)
+                {
+                    input.RaiseValueUpdated();
+                }
+            }
+
+            if (SelectedTeachingUnit.Outputs != null)
+            {
+                foreach (var output in SelectedTeachingUnit.Outputs)
+                {
+                    output.RaiseValueUpdated();
+                }
+            }
+
+            if (SelectedTeachingUnit.Cylinders != null)
+            {
+                foreach (var cylinder in SelectedTeachingUnit.Cylinders)
+                {
+                    cylinder.UpdateIOStatus();
+                }
             }
         }
-
         #region Privates
         private readonly NavigationStore _navigationStore;
         private System.Timers.Timer _inoutUpdateTimer;

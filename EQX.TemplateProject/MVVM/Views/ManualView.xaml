@@ -6,178 +6,226 @@
              xmlns:local="clr-namespace:EQX.TemplateProject.MVVM.Views"
              xmlns:vm="clr-namespace:EQX.TemplateProject.MVVM.ViewModels"
              xmlns:manualVM="clr-namespace:EQX.TemplateProject.MVVM.ViewModels.Manual"
-             xmlns:defines="clr-namespace:EQX.TemplateProject.Defines"
-             xmlns:uc="clr-namespace:EQX.UI.Controls;assembly=EQX.UI"
-             d:DataContext="{d:DesignInstance Type=vm:ManualViewModel}"
              xmlns:uiControls="clr-namespace:EQX.UI.Controls;assembly=EQX.UI"
+             d:DataContext="{d:DesignInstance Type=vm:ManualViewModel}"
              mc:Ignorable="d"
              x:Name="root"
              d:DesignHeight="850"
              d:DesignWidth="1400">
     <UserControl.Resources>
-        <DataTemplate DataType="{x:Type manualVM:ManualUnitViewModel}">
-            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <StackPanel Margin="16" MaxWidth="1000" HorizontalAlignment="Stretch">
-                    <Border BorderBrush="{StaticResource PrimaryBorderBrush}" BorderThickness="0,0,0,1" Padding="4,4,4,16" Margin="0,0,0,16">
-                        <TextBlock Text="{Binding Name}" FontSize="24" FontWeight="SemiBold"/>
-                    </Border>
-                    <GroupBox Header="Motion Control" Margin="0,0,0,16" Padding="12">
-                        <GroupBox.Style>
-                            <Style TargetType="GroupBox"><Style.Triggers>
-                                <DataTrigger Binding="{Binding Motions.Count}" Value="0"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
-                            </Style.Triggers></Style>
-                        </GroupBox.Style>
-                        <ItemsControl ItemsSource="{Binding Motions}">
-                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel HorizontalAlignment="Center"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate><DataTemplate><uc:MotionView Width="260" Margin="8" CanOrigin="True"/></DataTemplate></ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </GroupBox>
-                    <GroupBox Header="Cylinders" Margin="0,0,0,16" Padding="16">
-                        <GroupBox.Resources>
-                            <Style TargetType="{x:Type uc:CylinderView}">
-                                <Setter Property="Margin" Value="8"/>
-                                <Setter Property="Width" Value="280"/>
-                            </Style>
-                        </GroupBox.Resources>
-                        <GroupBox.Style>
-                            <Style TargetType="GroupBox"><Style.Triggers>
-                                <DataTrigger Binding="{Binding Cylinders.Count}" Value="0"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
-                            </Style.Triggers></Style>
-                        </GroupBox.Style>
-                        <ItemsControl ItemsSource="{Binding Cylinders}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate><WrapPanel HorizontalAlignment="Center"/></ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                        </ItemsControl>
-                    </GroupBox>
-                    <ItemsControl ItemsSource="{Binding Inputs}" Margin="0,0,0,12" MaxWidth="620" HorizontalAlignment="Stretch">
-                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate><DataTemplate><uc:DInputView Margin="8" MinHeight="48"/></DataTemplate></ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <GroupBox Header="Semi Sequences" Margin="5" Padding="12">
-                        <GroupBox.Style>
-                            <Style TargetType="GroupBox">
-                                <Setter Property="Visibility" Value="Collapsed"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding Name}" Value="Semi Sequence"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </GroupBox.Style>
-                    <ItemsControl ItemsSource="{Binding SemiAutoSequences}" HorizontalAlignment="Center">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Button Padding="24,12" MinWidth="240" MinHeight="56" Margin="0,0,0,12"
-                                        Command="{Binding DataContext.SemiAutoCommand, RelativeSource={RelativeSource AncestorType={x:Type local:ManualView}}}"
-                                        CommandParameter="{Binding}">
-                                    <Button.Style>
-                                        <Style TargetType="Button" BasedOn="{StaticResource ActionButtonStyle}">
-                                            <Setter Property="Content" Value="{Binding}"/>
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding}" Value="{x:Static defines:ESemiSequence.Inspect}">
-                                                    <Setter Property="Content" Value="Vision Check"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Button.Style>
-                                </Button>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    </GroupBox>
-                </StackPanel>
-            </ScrollViewer>
-        </DataTemplate>
-        <Style x:Key="SpinnerDotStyle"
-               TargetType="Ellipse">
-            <Setter Property="Width"
-                    Value="8" />
-            <Setter Property="Height"
-                    Value="8" />
-            <Setter Property="Fill"
-                    Value="DodgerBlue" />
-            <Setter Property="RenderTransformOrigin"
-                    Value="0.5,0.5" />
+        <Style TargetType="{x:Type uiControls:MotionView}">
+            <Setter Property="Width" Value="220" />
+            <Setter Property="CanOrigin" Value="True" />
         </Style>
+        <Style TargetType="{x:Type uiControls:CylinderSimpleView}">
+            <Setter Property="Width" Value="250" />
+            <Setter Property="Height" Value="70" />
+        </Style>
+
+        <DataTemplate x:Key="ManualUnitTemplate" DataType="{x:Type manualVM:ManualUnitViewModel}">
+            <GroupBox Header="{Binding Name}"
+                      Margin="0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="1*" />
+                        <RowDefinition Height="260" />
+                    </Grid.RowDefinitions>
+
+                    <!-- TOP ROW -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="340" />
+                            <ColumnDefinition Width="340" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- CYLINDERS VIEW -->
+                        <GroupBox Style="{StaticResource TextBlockHeaderGroupBox}"
+                                  FontSize="14"
+                                  FontWeight="Bold"
+                                  Header="Cylinders">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <ItemsControl ItemsSource="{Binding Cylinders}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <uiControls:CylinderSimpleView />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </GroupBox>
+
+                        <!-- INPUTS VIEW -->
+                        <GroupBox Grid.Column="1"
+                                  Header="Inputs"
+                                  Style="{StaticResource TextBlockHeaderGroupBox}">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <ItemsControl ItemsSource="{Binding Inputs}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Vertical" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <uiControls:DInputView Margin="2" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </GroupBox>
+
+                        <!-- OUTPUTS VIEW -->
+                        <GroupBox Grid.Column="2"
+                                  Header="Outputs"
+                                  Style="{StaticResource TextBlockHeaderGroupBox}">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <ItemsControl ItemsSource="{Binding Outputs}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Vertical" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <uiControls:DOutputView Margin="2" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </GroupBox>
+                    </Grid>
+
+                    <!-- BOTTOM ROW -->
+                    <Grid Grid.Row="1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="340" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- MOTIONS VIEW -->
+                        <GroupBox Style="{StaticResource TextBlockHeaderGroupBox}"
+                                  FontSize="14"
+                                  FontWeight="Bold"
+                                  Header="Motions">
+                            <ItemsControl ItemsSource="{Binding Motions}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Rows="1" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <uiControls:MotionView CanOrigin="True" Margin="2" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </GroupBox>
+                        <!-- SEMI SEQUENCES VIEW -->
+                        <GroupBox Grid.Column="1"
+                                  Style="{StaticResource TextBlockHeaderGroupBox}"
+                                  FontSize="14"
+                                  FontWeight="Bold"
+                                  Header="Semi Sequences">
+                            <ItemsControl ItemsSource="{Binding SemiAutoSequences}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="2"
+                                                     VerticalAlignment="Top" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Margin="3"
+                                                Height="50"
+                                                Content="{Binding ., Converter={StaticResource EnumDescriptionConverter}}"
+                                                Command="{Binding DataContext.SemiAutoCommand, RelativeSource={RelativeSource AncestorType={x:Type local:ManualView}}}"
+                                                CommandParameter="{Binding .}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </GroupBox>
+                    </Grid>
+                </Grid>
+            </GroupBox>
+        </DataTemplate>
     </UserControl.Resources>
+
     <Grid>
-        <Grid Margin="12">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="220" />
-            </Grid.ColumnDefinitions>
-            <Grid>
-                <DockPanel>
+        <DockPanel Margin="8">
+            <!-- LEFT UNIT SELECTOR BAR -->
+            <DockPanel DockPanel.Dock="Left"
+                       Width="185"
+                       Margin="0,0,8,0"
+                       LastChildFill="True">
+                <!-- MOTION AJIN CONNECTION -->
+                <GroupBox Header="MOTION"
+                          DockPanel.Dock="Bottom"
+                          Margin="0,8,0,0"
+                          Padding="6"
+                          IsEnabled="{Binding MachineStatus.IsStandByProcessMode}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Ellipse Width="22"
+                                 Height="22"
+                                 Fill="{Binding MotionAjinIsConnected, Converter={StaticResource BooleanToOnOffBrushConverter}}"
+                                 Stroke="{StaticResource PrimaryBorderBrush}"
+                                 StrokeThickness="1"
+                                 Margin="4" />
+                        <uiControls:ImageButton Grid.Column="1"
+                                                Content="Motion Ajin"
+                                                Command="{Binding MotionAjinConnectCommand}"
+                                                Height="38"
+                                                Margin="0,2" />
+                    </Grid>
+                </GroupBox>
+
+                <GroupBox Header="Unit"
+                          Style="{StaticResource TextBlockHeaderGroupBox}">
                     <ItemsControl ItemsSource="{Binding ManualUnits}"
-                                  DockPanel.Dock="Left"
-                                  Width="180" Margin="0,0,12,0">
+                                  Margin="2">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <RadioButton Content="{Binding UnitName}"
-                                             Command="{Binding DataContext.ManualUnitSelectCommand, RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type UserControl}}}"
+                                             Command="{Binding DataContext.ManualUnitSelectCommand, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
                                              CommandParameter="{Binding UnitName}"
                                              GroupName="MANUAL_UNIT_RADIOBUTTON"
-                                             MinHeight="52" Margin="0,0,0,8"
+                                             MinHeight="56"
+                                             FontSize="16"
+                                             Margin="0,0,0,8"
                                              IsChecked="{Binding IsSelected, Mode=TwoWay}"
-                                             Style="{StaticResource ButtonLikeRadioButtonStyle}">
-                                </RadioButton>
+                                             Style="{StaticResource ButtonLikeRadioButtonStyle}" />
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
-                                <UniformGrid Columns="1" />
+                                <StackPanel Orientation="Vertical" />
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                     </ItemsControl>
-                    <ContentControl Content="{Binding CurrentManualUnitViewModel}"
-                                    HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
-                                    IsEnabled="{Binding MachineStatus.IsStandByProcessMode}" />
-                </DockPanel>
-            </Grid>
-            <DockPanel Grid.Column="1"
-                       Margin="12,0,0,0" LastChildFill="False"
-                       IsEnabled="{Binding MachineStatus.IsStandByProcessMode}">
-                <GroupBox Header="Actual Position (mm)" DockPanel.Dock="Top" Margin="0,0,0,16" Padding="8">
-                    <ItemsControl ItemsSource="{Binding Devices.Motions.All}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <StackPanel Margin="4">
-                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="0,0,0,3" />
-                                    <TextBox IsReadOnly="True" FontSize="20" TextAlignment="Right"
-                                             Text="{Binding Status.ActualPosition, Mode=OneWay, StringFormat=F3}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </GroupBox>
-                <GroupBox Header="MOTION"
-                          DockPanel.Dock="Top"
-                          Margin="0" Padding="8">
-                    <StackPanel Orientation="Vertical">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Ellipse Width="26"
-                                     Height="26"
-                                     Fill="{Binding MotionAjinIsConnected, Converter={StaticResource BooleanToOnOffBrushConverter}}"
-                                     Stroke="{StaticResource PrimaryBorderBrush}"
-                                     StrokeThickness="1"
-                                     Margin="5"/>
-                            <uiControls:ImageButton Grid.Column="1"
-                                                    Content="Motion Ajin"
-                                                    Command="{Binding MotionAjinConnectCommand}"
-                                                    Height="40"
-                                                    Margin="0 2"/>
-                        </Grid>
-                    </StackPanel>
                 </GroupBox>
             </DockPanel>
-        </Grid>
+
+            <!-- RIGHT MANUAL CONTENT -->
+            <ContentControl Content="{Binding CurrentManualUnitViewModel}"
+                            ContentTemplate="{StaticResource ManualUnitTemplate}"
+                            HorizontalContentAlignment="Stretch"
+                            VerticalContentAlignment="Stretch"
+                            IsEnabled="{Binding MachineStatus.IsStandByProcessMode}" />
+        </DockPanel>
+
+        <!-- CONNECTING OVERLAY -->
         <Grid Background="#50000000"
               d:Visibility="Collapsed"
               Visibility="{Binding IsConnecting, Converter={StaticResource BooleanToVisibilityConverter}}">
-
             <Grid HorizontalAlignment="Center"
                   VerticalAlignment="Center">
                 <Canvas Width="80" Height="80">
@@ -189,32 +237,32 @@
             <Ellipse x:Name="Dot6" Width="10" Height="10" Fill="DodgerBlue" Canvas.Left="14" Canvas.Top="51"/>
             <Ellipse x:Name="Dot7" Width="10" Height="10" Fill="DodgerBlue" Canvas.Left="5" Canvas.Top="30"/>
             <Ellipse x:Name="Dot8" Width="10" Height="10" Fill="DodgerBlue" Canvas.Left="14" Canvas.Top="9"/>
-        </Canvas>
+                </Canvas>
 
-        <Grid.Triggers>
-            <EventTrigger RoutedEvent="Grid.Loaded">
-                <BeginStoryboard>
-                    <Storyboard RepeatBehavior="Forever">
-                        <DoubleAnimation Storyboard.TargetName="Dot1" Storyboard.TargetProperty="Opacity"
+                <Grid.Triggers>
+                    <EventTrigger RoutedEvent="Grid.Loaded">
+                        <BeginStoryboard>
+                            <Storyboard RepeatBehavior="Forever">
+                                <DoubleAnimation Storyboard.TargetName="Dot1" Storyboard.TargetProperty="Opacity"
                                          From="0.2" To="1" Duration="0:0:0.8" BeginTime="0:0:0" AutoReverse="True"/>
-                        <DoubleAnimation Storyboard.TargetName="Dot2" Storyboard.TargetProperty="Opacity"
+                                <DoubleAnimation Storyboard.TargetName="Dot2" Storyboard.TargetProperty="Opacity"
                                          From="0.2" To="1" Duration="0:0:0.8" BeginTime="0:0:0.1" AutoReverse="True"/>
-                        <DoubleAnimation Storyboard.TargetName="Dot3" Storyboard.TargetProperty="Opacity"
+                                <DoubleAnimation Storyboard.TargetName="Dot3" Storyboard.TargetProperty="Opacity"
                                          From="0.2" To="1" Duration="0:0:0.8" BeginTime="0:0:0.2" AutoReverse="True"/>
-                        <DoubleAnimation Storyboard.TargetName="Dot4" Storyboard.TargetProperty="Opacity"
+                                <DoubleAnimation Storyboard.TargetName="Dot4" Storyboard.TargetProperty="Opacity"
                                          From="0.2" To="1" Duration="0:0:0.8" BeginTime="0:0:0.3" AutoReverse="True"/>
-                        <DoubleAnimation Storyboard.TargetName="Dot5" Storyboard.TargetProperty="Opacity"
+                                <DoubleAnimation Storyboard.TargetName="Dot5" Storyboard.TargetProperty="Opacity"
                                          From="0.2" To="1" Duration="0:0:0.8" BeginTime="0:0:0.4" AutoReverse="True"/>
-                        <DoubleAnimation Storyboard.TargetName="Dot6" Storyboard.TargetProperty="Opacity"
+                                <DoubleAnimation Storyboard.TargetName="Dot6" Storyboard.TargetProperty="Opacity"
                                          From="0.2" To="1" Duration="0:0:0.8" BeginTime="0:0:0.5" AutoReverse="True"/>
-                        <DoubleAnimation Storyboard.TargetName="Dot7" Storyboard.TargetProperty="Opacity"
+                                <DoubleAnimation Storyboard.TargetName="Dot7" Storyboard.TargetProperty="Opacity"
                                          From="0.2" To="1" Duration="0:0:0.8" BeginTime="0:0:0.6" AutoReverse="True"/>
-                        <DoubleAnimation Storyboard.TargetName="Dot8" Storyboard.TargetProperty="Opacity"
+                                <DoubleAnimation Storyboard.TargetName="Dot8" Storyboard.TargetProperty="Opacity"
                                          From="0.2" To="1" Duration="0:0:0.8" BeginTime="0:0:0.7" AutoReverse="True"/>
-                    </Storyboard>
-                </BeginStoryboard>
-            </EventTrigger>
-        </Grid.Triggers>
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </EventTrigger>
+                </Grid.Triggers>
             </Grid>
 
             <TextBlock Text="Connecting..."
