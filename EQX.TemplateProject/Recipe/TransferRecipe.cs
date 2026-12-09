@@ -29,185 +29,117 @@ namespace EQX.TemplateProject.Recipe
         public double XAxisReadyPosition
         {
             get => xAxisReadyPosition;
-            set
-            {
-                OnRecipeChanged(xAxisReadyPosition, value);
-                xAxisReadyPosition = value;
-            }
+            set => SetRecipe(ref xAxisReadyPosition, value);
         }
         [SingleRecipeDescription(Description = "Y Axis Ready Position", Unit = Unit.mm)]
         [SinglePositionTeaching(Motion = "YAxis")]
         public double YAxisReadyPosition
         {
             get => yAxisReadyPosition;
-            set
-            {
-                OnRecipeChanged(yAxisReadyPosition, value);
-                yAxisReadyPosition = value;
-            }
+            set => SetRecipe(ref yAxisReadyPosition, value);
         }
         [SingleRecipeDescription(Description = "Z Axis Ready Position", Unit = Unit.mm)]
         [SinglePositionTeaching(Motion = "ZAxis")]
         public double ZAxisReadyPosition
         {
             get => zAxisReadyPosition;
-            set
-            {
-                OnRecipeChanged(zAxisReadyPosition, value);
-                zAxisReadyPosition = value;
-            }
+            set => SetRecipe(ref zAxisReadyPosition, value);
         }
         [SingleRecipeDescription(Description = "X Axis Pick Position", Unit = Unit.mm)]
         [SinglePositionTeaching(Motion = "XAxis")]
         public double XAxisPickPosition
         {
             get => xAxisPickPosition;
-            set
-            {
-                OnRecipeChanged(xAxisPickPosition, value);
-                xAxisPickPosition = value;
-            }
+            set => SetRecipe(ref xAxisPickPosition, value);
         }
         [SingleRecipeDescription(Description = "Y Axis Pick Position", Unit = Unit.mm)]
         [SinglePositionTeaching(Motion = "YAxis")]
         public double YAxisPickPosition
         {
             get => yAxisPickPosition;
-            set
-            {
-                OnRecipeChanged(yAxisPickPosition, value);
-                yAxisPickPosition = value;
-            }
+            set => SetRecipe(ref yAxisPickPosition, value);
         }
         [SingleRecipeDescription(Description = "Z Axis Pick Position", Unit = Unit.mm)]
         [SinglePositionTeaching(Motion = "ZAxis")]
         public double ZAxisPickPosition
         {
             get => zAxisPickPosition;
-            set
-            {
-                OnRecipeChanged(zAxisPickPosition, value);
-                zAxisPickPosition = value;
-            }
+            set => SetRecipe(ref zAxisPickPosition, value);
         }
         [SingleRecipeDescription(Description = "X Axis Place Position", Unit = Unit.mm)]
         [SinglePositionTeaching(Motion = "XAxis")]
         public double XAxisPlacePosition
         {
             get => xAxisPlacePosition;
-            set 
-            {
-                OnRecipeChanged(xAxisPlacePosition, value);
-                xAxisPlacePosition = value;
-            }
+            set => SetRecipe(ref xAxisPlacePosition, value);
         }
         [SingleRecipeDescription(Description = "Y Axis Place Position", Unit = Unit.mm)]
         [SinglePositionTeaching(Motion = "YAxis")]
         public double YAxisPlacePosition
         {
             get => yAxisPlacePosition;
-            set
-            {
-                OnRecipeChanged(yAxisPlacePosition, value);
-                yAxisPlacePosition = value;
-            }
+            set => SetRecipe(ref yAxisPlacePosition, value);
         }
         [SingleRecipeDescription(Description = "Z Axis Place Position", Unit = Unit.mm)]
         [SinglePositionTeaching(Motion = "ZAxis")]
         public double ZAxisPlacePosition
         {
             get => zAxisPlacePosition;
-            set
-            {
-                OnRecipeChanged(zAxisPlacePosition, value);
-                zAxisPlacePosition = value;
-            }
+            set => SetRecipe(ref zAxisPlacePosition, value);
         }
         [SingleRecipeDescription(Description = "X Axis Inspect Position 1", Unit = Unit.mm)]
         [SinglePositionTeaching(Motion = "XAxis")]
         public double XAxisInspectPosition1
         {
             get => xAxisInspectPosition1;
-            set
-            {
-                OnRecipeChanged(xAxisInspectPosition1, value);
-                xAxisInspectPosition1 = value;
-            }
+            set => SetRecipe(ref xAxisInspectPosition1, value);
         }
         [SingleRecipeDescription(Description = "Y Axis Inspect Position 1", Unit = Unit.mm)]
         [SinglePositionTeaching(Motion = "YAxis")]
         public double YAxisInspectionPosition1
         {
             get => yAxisInspectPosition1;
-            set
-            {
-                OnRecipeChanged(yAxisInspectPosition1, value);
-                yAxisInspectPosition1 = value;
-            }
+            set => SetRecipe(ref yAxisInspectPosition1, value);
         }
         [SingleRecipeDescription(Description = "Z Axis Inspect Position 1", Unit = Unit.mm)]
         [SinglePositionTeaching(Motion = "ZAxis")]
         public double ZAxisInspectionPosition1
         {
             get => zAxisInspectPosition1;
-            set
-            {
-                OnRecipeChanged(zAxisInspectPosition1, value);
-                zAxisInspectPosition1 = value;
-            }
+            set => SetRecipe(ref zAxisInspectPosition1, value);
         }
         [SingleRecipeDescription(Description = "X Axis Inspect Position 2", Unit = Unit.mm)]
         [SinglePositionTeaching(Motion = "XAxis")]
         public double XAxisInspectPosition2
         {
             get => xAxisInspectPosition2;
-            set
-            {
-                OnRecipeChanged(xAxisInspectPosition2, value);
-                xAxisInspectPosition2 = value;
-            }
+            set => SetRecipe(ref xAxisInspectPosition2, value);
         }
         [SingleRecipeDescription(Description = "Y Axis Inspect Position 2", Unit = Unit.mm)]
         [SinglePositionTeaching(Motion = "YAxis")]
         public double YAxisInspectionPosition2
         {
             get => yAxisInspectPosition2;
-            set
-            {
-                OnRecipeChanged(yAxisInspectPosition2, value);
-                yAxisInspectPosition2 = value;
-            }
+            set => SetRecipe(ref yAxisInspectPosition2, value);
         }
         [SingleRecipeDescription(Description = "Z Axis Inspect Position 2", Unit = Unit.mm)]
         [SinglePositionTeaching(Motion = "ZAxis")]
         public double ZAxisInspectionPosition2
         {
             get => zAxisInspectPosition2;
-            set
-            {
-                OnRecipeChanged(zAxisInspectPosition2, value);
-                zAxisInspectPosition2 = value;
-            }
+            set => SetRecipe(ref zAxisInspectPosition2, value);
         }
         [SingleRecipeDescription(Description = "Picker 2 Offset Pick", Unit = Unit.mm)]
         public double Picker2OffsetPick
         {
             get => picker2OffsetPick;
-            set
-            {
-                OnRecipeChanged(picker2OffsetPick, value);
-                picker2OffsetPick = value;
-            }
+            set => SetRecipe(ref picker2OffsetPick, value);
         }
         [SingleRecipeDescription(Description = "Picker 2 Offset Place", Unit = Unit.mm)]
         public double Picker2OffsetPlace
         {
             get => picker2OffsetPlace;
-            set
-            {
-                OnRecipeChanged(picker2OffsetPlace, value);
-                picker2OffsetPlace = value;
-            }
+            set => SetRecipe(ref picker2OffsetPlace, value);
         }
     }
 }
