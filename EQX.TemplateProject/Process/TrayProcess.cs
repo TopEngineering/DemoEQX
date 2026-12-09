@@ -267,7 +267,7 @@ namespace EQX.TemplateProject.Process
                         RaiseAlarm(EAlarm.TrayPickTimeout);
                         return;
                     }
-                    if (_trayStatus == null || _trayStatus.Status != ETrayStatus.Working)
+                    if (_trayStatus == null || (_trayStatus.Status != ETrayStatus.Working && _trayStatus.Status != ETrayStatus.Fail))
                     {
                         RaiseAlarm(EAlarm.TransferPickFailed);
                         return;
@@ -331,14 +331,14 @@ namespace EQX.TemplateProject.Process
                         RaiseAlarm(EAlarm.TrayPlaceTimeout);
                         return;
                     }
-                    if (_trayStatus == null || _trayStatus.Status != ETrayStatus.Working)
+                    if (_trayStatus == null || (_trayStatus.Status != ETrayStatus.Working && _trayStatus.Status != ETrayStatus.Fail))
                     {
                         RaiseAlarm(EAlarm.TransferPlaceFailed);
                         Wait(50);
                         break;
                     }
                     _trayStatus.Status = ETrayStatus.Pass;
-                    Log.Debug($"Output Tray cell Pass");
+                    Log.Debug($"Output Tray cell {_trayStatus.Status}");
                     _trayStatus = null;
                     FlagTrayPlaceDone = true;
                     Wait((int)(_recipeList.CommonRecipe.ProcessHandshakeTimeout * 1000),
