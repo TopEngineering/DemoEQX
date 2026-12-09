@@ -1,34 +1,50 @@
-﻿using EQX.Core.Common;
-using EQX.Core.Robot;
+﻿using CommunityToolkit.Mvvm.Input;
+using EQX.Core.Common;
 using log4net;
-using Microsoft.Extensions.DependencyInjection;
 using EQX.TemplateProject.Defines.Devices;
 using EQX.TemplateProject.Process;
+using EQX.TemplateProject.Recipe;
 
 namespace EQX.TemplateProject.MVVM.ViewModels
 {
     public class DevViewModel : ViewModelBase
     {
-        private readonly Devices _devices;
-
-        #region Properties
-        #endregion
-
+        public Devices Devices { get; }
         public MachineStatus MachineStatus { get; }
-        public string Name { get; private set; }
+        public CommonRecipe Recipe { get; }
+        public IRelayCommand TransferCylindersUpCommand { get; }
+        public IRelayCommand TransferCylindersDownCommand { get; }
+        public IRelayCommand<Type> NavigateCommand { get; }
 
         public DevViewModel(
-            [FromKeyedServices("RobotLoad")] IRobot robotLoad,
-            [FromKeyedServices("RobotUnload")] IRobot robotUnload,
             Devices devices,
-            MachineStatus machineStatus)
+            MachineStatus machineStatus,
+            RecipeList recipes,
+            INavigationService navigationService)
         {
-            _devices = devices;
+            Name = "Dev";
+            Devices = devices;
             MachineStatus = machineStatus;
+            Recipe = recipes.CommonRecipe;
             Log = LogManager.GetLogger("DevVM");
+            TransferCylindersUpCommand = new RelayCommand(() =>
+            {
+                if (!MachineStatus.IsStandByProcessMode) return;
+                Devices.Cylinders.TransferCylinder1.Forward();
+                Devices.Cylinders.TransferCylinder2.Forward();
+                Log.Info("Transfer cylinders up requested.");
+            });
+            TransferCylindersDownCommand = new RelayCommand(() =>
+            {
+                if (!MachineStatus.IsStandByProcessMode) return;
+                Devices.Cylinders.TransferCylinder1.Backward();
+                Devices.Cylinders.TransferCylinder2.Backward();
+                Log.Info("Transfer cylinders down requested.");
+            });
+            NavigateCommand = new RelayCommand<Type>(viewModelType =>
+            {
+                if (viewModelType != null) navigationService.NavigateTo(viewModelType);
+            });
         }
-
-        #region Privates
-        #endregion
     }
 }

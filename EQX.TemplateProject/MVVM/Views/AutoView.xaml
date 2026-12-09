@@ -248,7 +248,82 @@
             <!-- PRODUCT INFORMATION -->
             <Border Grid.Row="2"
                     Margin="1"
-                    Background="MintCream">
+                    Padding="6"
+                    Background="MintCream"
+                    Cursor="Arrow">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Text="Vision Result"
+                               FontSize="14"
+                               FontWeight="Bold"
+                               HorizontalAlignment="Center"
+                               Margin="0,0,0,4" />
+
+                    <Border Grid.Row="1" Margin="0,2" Padding="5,3" Background="White" BorderThickness="1" Cursor="Arrow">
+                        <DockPanel>
+                            <Border DockPanel.Dock="Right" Width="46" Margin="4,0,0,0" CornerRadius="3" BorderThickness="0" Cursor="Arrow">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Background" Value="#EF4444" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding VisionResults.VisionAlignResult1.IsOK}" Value="True">
+                                                <Setter Property="Background" Value="#22C55E" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <TextBlock Text="{Binding VisionResults.VisionAlignResult1.JudgeText}"
+                                           Foreground="White" FontWeight="Bold" FontSize="13"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Head 1" FontWeight="Bold" FontSize="12" />
+                                <TextBlock Text="{Binding VisionResults.VisionAlignResult1.ImageName}" FontSize="11" Foreground="#475569" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding VisionResults.VisionAlignResult1.NGMessage}" FontSize="11" Foreground="#334155" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+
+                    <Border Grid.Row="2" Margin="0,2" Padding="5,3" Background="White" BorderThickness="1" Cursor="Arrow">
+                        <DockPanel>
+                            <Border DockPanel.Dock="Right" Width="46" Margin="4,0,0,0" CornerRadius="3" BorderThickness="0" Cursor="Arrow">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Background" Value="#EF4444" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding VisionResults.VisionAlignResult2.IsOK}" Value="True">
+                                                <Setter Property="Background" Value="#22C55E" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <TextBlock Text="{Binding VisionResults.VisionAlignResult2.JudgeText}"
+                                           Foreground="White" FontWeight="Bold" FontSize="13"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Head 2" FontWeight="Bold" FontSize="12" />
+                                <TextBlock Text="{Binding VisionResults.VisionAlignResult2.ImageName}" FontSize="11" Foreground="#475569" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding VisionResults.VisionAlignResult2.NGMessage}" FontSize="11" Foreground="#334155" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+
+                    <UniformGrid Grid.Row="3" Columns="2" Margin="0,4,0,0">
+                        <TextBlock HorizontalAlignment="Center" FontWeight="Bold" FontSize="13" Foreground="#16A34A">
+                            <Run Text="OK: " /><Run Text="{Binding VisionResults.TotalOkCount, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock HorizontalAlignment="Center" FontWeight="Bold" FontSize="13" Foreground="#DC2626">
+                            <Run Text="NG: " /><Run Text="{Binding VisionResults.TotalNgCount, Mode=OneWay}" />
+                        </TextBlock>
+                    </UniformGrid>
+                </Grid>
             </Border>
 
             <Grid Grid.Row="3">

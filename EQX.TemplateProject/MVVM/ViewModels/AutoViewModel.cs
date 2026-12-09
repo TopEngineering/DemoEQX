@@ -5,6 +5,7 @@ using EQX.UI.Controls;
 using EQX.UI.Language;
 using log4net;
 using EQX.TemplateProject.Defines.Devices;
+using EQX.TemplateProject.Defines.Vision;
 using EQX.TemplateProject.Process;
 using EQX.TemplateProject.Recipe;
 using EQX.TemplateProject.MVVM.Models;
@@ -25,13 +26,15 @@ namespace EQX.TemplateProject.MVVM.ViewModels
             UserStore userStore,
             NavigationStore navigationStore,
             ILanguageService languageService,
-            TrayData trayData)
+            TrayData trayData,
+            CVisionAlignResults visionResults)
         {
             MachineStatus = machineStatus;
             _navigationService = navigationService;
             Devices = devices;
             RecipeSelector = recipeSelector;
             TrayData = trayData;
+            VisionResults = visionResults;
             TrayRecipe = recipeSelector.CurrentRecipe.TrayRecipe;
             RecipeSelector.RecipeLoaded += UpdateTrayLayout;
             TrayRecipe.PropertyChanged += TrayRecipeChanged;
@@ -90,6 +93,7 @@ namespace EQX.TemplateProject.MVVM.ViewModels
 
         public TrayData TrayData { get; }
         public TrayRecipe TrayRecipe { get; }
+        public CVisionAlignResults VisionResults { get; }
         private void UpdateTrayLayout()
         {
             if (Application.Current?.Dispatcher is { } dispatcher && !dispatcher.CheckAccess())
@@ -123,7 +127,11 @@ namespace EQX.TemplateProject.MVVM.ViewModels
 
         #region Commands
         public ICommand ResetInputCommand => new RelayCommand(TrayData.ResetInputTray);
-        public ICommand ResetOutputCommand => new RelayCommand(TrayData.ResetOutputTray);
+        public ICommand ResetOutputCommand => new RelayCommand(() =>
+        {
+            TrayData.ResetOutputTray();
+            VisionResults.ResetCounts();
+        });
 
         public ICommand SelectRunModeCommand
         {

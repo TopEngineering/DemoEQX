@@ -29,7 +29,7 @@
             </Style.Triggers>
         </Style>
     </UserControl.Resources>
-    <Grid Margin="12" IsEnabled="{Binding CanEdit}">
+    <Grid Margin="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -65,7 +65,7 @@
                 </Style>
             </ListBox.ItemContainerStyle>
         </ListBox>
-        <Border Grid.Row="1" Background="White" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="3" Padding="12" Margin="0,0,0,10">
+        <Border Grid.Row="1" IsEnabled="{Binding CanEdit}" Background="White" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="3" Padding="12" Margin="0,0,0,10">
             <WrapPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,4,24,4">
                     <TextBlock Text="Light Value" VerticalAlignment="Center" Margin="0,0,10,0"/>
@@ -83,6 +83,7 @@
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Margin="18,4,0,4">
                     <Button Content="Load Image" Style="{StaticResource ToolbarButton}" Command="{Binding LoadImageCommand}"/>
+                    <Button Content="Load Folder" Style="{StaticResource ToolbarButton}" Command="{Binding LoadFolderCommand}"/>
                     <Button Content="Import Flow" Style="{StaticResource ToolbarButton}" Command="{Binding ImportFlowCommand}"/>
                     <Button Content="Export Flow" Style="{StaticResource ToolbarButton}" Command="{Binding ExportFlowCommand}"/>
                 </StackPanel>
@@ -91,6 +92,7 @@
         <Grid Grid.Row="2">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="6"/><ColumnDefinition Width="300" MinWidth="200"/></Grid.ColumnDefinitions>
         <vision:FlowView PreviewMouseLeftButtonDown="FlowView_PreviewMouseLeftButtonDown"
+                         IsEnabled="{Binding DataContext.CanEdit, ElementName=root}"
                          VisionFlow="{Binding DataContext.SelectedVisionFlow, ElementName=root}"
                          ToolList="{Binding DataContext.VisionTools, ElementName=root}"
                          SaveCommand="{Binding DataContext.SaveFlowCommand, ElementName=root}"

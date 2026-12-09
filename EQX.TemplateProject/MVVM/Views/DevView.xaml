@@ -1,25 +1,94 @@
-﻿<UserControl x:Class="EQX.TemplateProject.MVVM.Views.DevView"
+<UserControl x:Class="EQX.TemplateProject.MVVM.Views.DevView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
-             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:ui="clr-namespace:EQX.UI.Controls;assembly=EQX.UI"
-             xmlns:local="clr-namespace:EQX.TemplateProject.MVVM.Views"
-             mc:Ignorable="d" 
              xmlns:vm="clr-namespace:EQX.TemplateProject.MVVM.ViewModels"
-             d:DataContext="{d:DesignInstance Type={x:Type vm:DevViewModel}}"
-             d:DesignHeight="1200" d:DesignWidth="1900">
+             mc:Ignorable="d" Background="#F4F6F8"
+             d:DataContext="{d:DesignInstance Type=vm:DevViewModel}"
+             d:DesignHeight="850" d:DesignWidth="1600">
     <UserControl.Resources>
-        <Style TargetType="{x:Type TextBox}">
-            <Setter Property="Margin" Value="0 5"/>
-            <Setter Property="Height" Value="30"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Style x:Key="DevButton" TargetType="Button" BasedOn="{StaticResource ActionButtonStyle}">
+            <Setter Property="MinHeight" Value="46"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="Margin" Value="4"/>
+        </Style>
+        <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+            <Setter Property="Margin" Value="8,10"/>
+            <Setter Property="FontSize" Value="16"/>
         </Style>
     </UserControl.Resources>
-
-    <DockPanel>
-        <ui:LogDisplayer
-            DockPanel.Dock="Right"
-            Width="600"/>
-    </DockPanel>
+    <Grid Margin="12">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <Border Background="White" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="3" Padding="16,10" Margin="0,0,0,10">
+            <DockPanel>
+                <TextBlock Text="Developer Tools" FontSize="22" FontWeight="SemiBold" Foreground="#14568C"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <TextBlock Text="{Binding MachineStatus.MachineRunModeDisplay, StringFormat='Run mode: {0}'}" FontSize="15" VerticalAlignment="Center" Margin="20,0"/>
+                    <TextBlock Text="{Binding MachineStatus.CurrentProcessMode, StringFormat='Process: {0}'}" FontSize="15" VerticalAlignment="Center"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1.3*" MinWidth="480"/>
+                <ColumnDefinition Width="8"/>
+                <ColumnDefinition Width="*" MinWidth="360"/>
+            </Grid.ColumnDefinitions>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,8,0">
+                <StackPanel>
+                    <GroupBox Header="Run Options" Style="{StaticResource TextBlockHeaderGroupBox}">
+                        <StackPanel Margin="8">
+                            <StackPanel IsEnabled="{Binding MachineStatus.IsStandByProcessMode}">
+                                <CheckBox Content="Skip Vision Check" IsChecked="{Binding Recipe.SkipVisionCheck}" ToolTip="Skip Vision inspection during the automatic sequence."/>
+                                <UniformGrid Columns="2">
+                                    <CheckBox Content="Skip Cylinder 1" IsChecked="{Binding Recipe.SkipCylinder1}"/>
+                                    <CheckBox Content="Skip Cylinder 2" IsChecked="{Binding Recipe.SkipCylinder2}"/>
+                                </UniformGrid>
+                            </StackPanel>
+                            <TextBlock Text="Save recipe changes in Data. Controls are available while the machine is stopped." Foreground="#64748B" TextWrapping="Wrap" Margin="8,4"/>
+                        </StackPanel>
+                    </GroupBox>
+                    <GroupBox Header="Diagnostics" Style="{StaticResource TextBlockHeaderGroupBox}" Margin="0,10,0,0">
+                        <UniformGrid Columns="3" Margin="8">
+                            <Button Content="Manual" Style="{StaticResource DevButton}" Command="{Binding NavigateCommand}" CommandParameter="{x:Type vm:ManualViewModel}"/>
+                            <Button Content="Vision" Style="{StaticResource DevButton}" Command="{Binding NavigateCommand}" CommandParameter="{x:Type vm:VisionViewModel}"/>
+                            <Button Content="IO Monitoring" Style="{StaticResource DevButton}" Command="{Binding NavigateCommand}" CommandParameter="{x:Type vm:IOMonitoringViewModel}"/>
+                        </UniformGrid>
+                    </GroupBox>
+                    <GroupBox Header="Transfer Cylinders" Style="{StaticResource TextBlockHeaderGroupBox}" Margin="0,10,0,0">
+                        <StackPanel Margin="8" IsEnabled="{Binding MachineStatus.IsStandByProcessMode}">
+                            <UniformGrid Columns="2">
+                                <Button Content="All Cylinders Up" Style="{StaticResource DevButton}" Command="{Binding TransferCylindersUpCommand}"/>
+                                <Button Content="All Cylinders Down" Style="{StaticResource DevButton}" Command="{Binding TransferCylindersDownCommand}"/>
+                            </UniformGrid>
+                            <UniformGrid Columns="2" Margin="0,6,0,0">
+                                <ui:CylinderSimpleView DataContext="{Binding Devices.Cylinders.TransferCylinder1}" MinHeight="100" Margin="4"/>
+                                <ui:CylinderSimpleView DataContext="{Binding Devices.Cylinders.TransferCylinder2}" MinHeight="100" Margin="4"/>
+                            </UniformGrid>
+                        </StackPanel>
+                    </GroupBox>
+                    <GroupBox Header="Vacuum / Blow" Style="{StaticResource TextBlockHeaderGroupBox}" Margin="0,10,0,0">
+                        <UniformGrid Columns="2" Margin="8" IsEnabled="{Binding MachineStatus.IsStandByProcessMode}">
+                            <StackPanel Margin="4">
+                                <TextBlock Text="Cylinder 1" FontWeight="SemiBold" FontSize="16" Margin="4,0,4,6"/>
+                                <ui:DOutputView DataContext="{Binding Devices.Outputs.Vacuum1On}" MinHeight="48" Margin="0,3"/>
+                                <ui:DOutputView DataContext="{Binding Devices.Outputs.Vacuum1Blow}" MinHeight="48" Margin="0,3"/>
+                            </StackPanel>
+                            <StackPanel Margin="4">
+                                <TextBlock Text="Cylinder 2" FontWeight="SemiBold" FontSize="16" Margin="4,0,4,6"/>
+                                <ui:DOutputView DataContext="{Binding Devices.Outputs.Vacuum2On}" MinHeight="48" Margin="0,3"/>
+                                <ui:DOutputView DataContext="{Binding Devices.Outputs.Vacuum2Blow}" MinHeight="48" Margin="0,3"/>
+                            </StackPanel>
+                        </UniformGrid>
+                    </GroupBox>
+                </StackPanel>
+            </ScrollViewer>
+            <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Stretch" Background="#CBD5E1"/>
+            <GroupBox Grid.Column="2" Header="System Log" Style="{StaticResource TextBlockHeaderGroupBox}" Margin="8,0,0,0">
+                <ui:LogDisplayer/>
+            </GroupBox>
+        </Grid>
+    </Grid>
 </UserControl>

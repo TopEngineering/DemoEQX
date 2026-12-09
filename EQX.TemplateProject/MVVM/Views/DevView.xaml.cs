@@ -1,28 +1,28 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
-using System.Windows.Documents;
-using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Navigation;
-using System.Windows.Shapes;
+using System.Windows.Threading;
+using EQX.TemplateProject.MVVM.ViewModels;
 
 namespace EQX.TemplateProject.MVVM.Views
 {
-    /// <summary>
-    /// Interaction logic for DevView.xaml
-    /// </summary>
     public partial class DevView : UserControl
     {
+        private readonly DispatcherTimer _refreshTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
+
         public DevView()
         {
             InitializeComponent();
+            _refreshTimer.Tick += (_, _) => RefreshIO();
+            Loaded += (_, _) => { RefreshIO(); _refreshTimer.Start(); };
+            Unloaded += (_, _) => _refreshTimer.Stop();
+        }
+
+        private void RefreshIO()
+        {
+            if (DataContext is not DevViewModel vm) return;
+            vm.Devices.Cylinders.TransferCylinder1.UpdateIOStatus();
+            vm.Devices.Cylinders.TransferCylinder2.UpdateIOStatus();
+            foreach (var output in vm.Devices.Outputs.All) output.RaiseValueUpdated();
         }
     }
 }
