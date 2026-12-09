@@ -13,7 +13,11 @@ namespace EQX.TemplateProject.MVVM.Views
 {
     public partial class VisionView : UserControl
     {
-        public VisionView() => InitializeComponent();
+        public VisionView()
+        {
+            InitializeComponent();
+            Loaded += (_, _) => (DataContext as VisionViewModel)?.Activate();
+        }
 
         private void FlowView_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {

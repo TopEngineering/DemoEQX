@@ -25,7 +25,8 @@ namespace EQX.TemplateProject.MVVM.ViewModels
         private readonly IConfiguration _configuration;
         private readonly ILightController _light;
         private readonly IVisionFlowRepository _visionFlowRepository;
-        private bool isSaving;
+        private readonly Dictionary<IVisionFlow, BitmapSource?> _previews = new();
+        private bool isActive;
         private string busyMessage = string.Empty;
         private IVisionFlow selectedVisionFlow;
         private string statusMessage = "Simulation: select Load Image, then Run to test the flow";
@@ -40,12 +41,17 @@ namespace EQX.TemplateProject.MVVM.ViewModels
         public string LightStatus => _light.GetLightStatus(1) ? "Simulation Light: ON" : "Simulation Light: OFF";
         public bool IsBusy => VisionFlows.Any(flow => flow.State == ERunState.Running);
         public bool CanEdit => MachineStatus.IsStandByProcessMode && !IsBusy && !IsSaving;
-        public bool IsSaving
+        public bool IsSaving => BusyMessage.Length > 0;
+        public string BusyMessage
         {
-            get => isSaving;
-            private set { if (SetProperty(ref isSaving, value)) OnPropertyChanged(nameof(CanEdit)); }
+            get => busyMessage;
+            private set
+            {
+                if (!SetProperty(ref busyMessage, value)) return;
+                OnPropertyChanged(nameof(IsSaving));
+                OnPropertyChanged(nameof(CanEdit));
+            }
         }
-        public string BusyMessage { get => busyMessage; private set => SetProperty(ref busyMessage, value); }
         public IVisionFlow SelectedVisionFlow
         {
             get => selectedVisionFlow;
@@ -60,6 +66,7 @@ namespace EQX.TemplateProject.MVVM.ViewModels
         public IRelayCommand LightOffCommand { get; }
         public IRelayCommand SaveSettingsCommand { get; }
         public IRelayCommand LoadImageCommand { get; }
+        public IRelayCommand LoadFolderCommand { get; }
         public IRelayCommand SaveFlowCommand { get; }
         public IRelayCommand LoadFlowCommand { get; }
         public IRelayCommand ImportFlowCommand { get; }
@@ -90,16 +97,12 @@ namespace EQX.TemplateProject.MVVM.ViewModels
                     new EQX.Vision.Algorithms.Tool.CogTool.CognexFindLineTool(),
                     new EQX.Vision.Algorithms.Tool.CogTool.CognexFindCircleTool()
                 });
-            if (!VisionFlows.Any())
+            bool hasExistingFlows = VisionFlows.Any();
+            if (!hasExistingFlows)
                 _visionFlowRepository.Init(new List<IVisionFlow>
                 {
                     CreateDefaultFlow("Picker 1"), CreateDefaultFlow("Picker 2")
                 });
-            foreach (var flow in VisionFlows)
-            {
-                if (flow is INotifyPropertyChanged observable) observable.PropertyChanged += FlowStateChanged;
-                flow.VisionFlowRunFinished += FlowFinished;
-            }
             selectedVisionFlow = VisionFlows.First();
 
             LightOnCommand = new RelayCommand(() => Execute(() => SetLight(true)));
@@ -107,7 +110,6 @@ namespace EQX.TemplateProject.MVVM.ViewModels
             SaveSettingsCommand = new RelayCommand(() => Execute(() =>
             {
                 if (!Confirm("Save Vision settings in the current recipe?")) return;
-                Directory.CreateDirectory(Path.GetDirectoryName(GetFlowPath())!);
                 _recipeSelector.Save();
                 SetStatus("Recipe saved");
             }));
@@ -115,6 +117,11 @@ namespace EQX.TemplateProject.MVVM.ViewModels
             {
                 var dialog = new OpenFileDialog { Filter = "Images|*.png;*.jpg;*.jpeg;*.bmp;*.tif;*.tiff" };
                 if (dialog.ShowDialog() == true) LoadImageFromFile(dialog.FileName);
+            }));
+            LoadFolderCommand = new RelayCommand(() => Execute(() =>
+            {
+                var dialog = new OpenFolderDialog { Title = "Select Vision Image Folder" };
+                if (dialog.ShowDialog() == true) LoadFolderFromPath(dialog.FolderName);
             }));
             SaveFlowCommand = new AsyncRelayCommand(() => ExecuteAsync("Saving flow...", () => SaveFlowAsync(GetFlowPath())));
             LoadFlowCommand = new AsyncRelayCommand(() => ExecuteAsync("Loading flow...", () =>
@@ -131,12 +138,30 @@ namespace EQX.TemplateProject.MVVM.ViewModels
                 var dialog = new SaveFileDialog { Filter = "Vision flow|*.json", DefaultExt = ".json", FileName = SelectedVisionFlow.Name.Replace(" ", "") };
                 return dialog.ShowDialog() == true ? SaveFlowAsync(dialog.FileName) : Task.CompletedTask;
             }));
-            machineStatus.PropertyChanged += MachineStatusChanged;
-            recipeSelector.PropertyChanged += RecipeChanged;
-            LoadRecipeFlows();
+            if (!hasExistingFlows) LoadRecipeFlows();
+            Activate();
         }
 
-        private void MachineStatusChanged(object? sender, PropertyChangedEventArgs e) => OnPropertyChanged(nameof(CanEdit));
+        public void Activate()
+        {
+            if (isActive) return;
+            isActive = true;
+            MachineStatus.PropertyChanged += MachineStatusChanged;
+            _recipeSelector.PropertyChanged += RecipeChanged;
+            foreach (var flow in VisionFlows)
+            {
+                if (flow is INotifyPropertyChanged observable) observable.PropertyChanged += FlowStateChanged;
+                flow.VisionFlowRunFinished += FlowFinished;
+            }
+            SelectedVisionFlow = VisionFlows.FirstOrDefault(f => f.Name == SelectedVisionFlow.Name) ?? VisionFlows.First();
+            RefreshPreview(SelectedVisionFlow);
+            OnPropertyChanged(nameof(CanEdit));
+        }
+
+        private void MachineStatusChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(MachineStatus.IsStandByProcessMode)) OnPropertyChanged(nameof(CanEdit));
+        }
 
         private void RecipeChanged(object? sender, PropertyChangedEventArgs e)
         {
@@ -145,6 +170,7 @@ namespace EQX.TemplateProject.MVVM.ViewModels
 
         public override void Dispose()
         {
+            isActive = false;
             MachineStatus.PropertyChanged -= MachineStatusChanged;
             _recipeSelector.PropertyChanged -= RecipeChanged;
             foreach (var flow in VisionFlows)
@@ -152,6 +178,7 @@ namespace EQX.TemplateProject.MVVM.ViewModels
                 if (flow is INotifyPropertyChanged observable) observable.PropertyChanged -= FlowStateChanged;
                 flow.VisionFlowRunFinished -= FlowFinished;
             }
+            _previews.Clear();
             base.Dispose();
         }
 
@@ -181,8 +208,12 @@ namespace EQX.TemplateProject.MVVM.ViewModels
                 grab.Camera = camera;
             if (current is INotifyPropertyChanged old) old.PropertyChanged -= FlowStateChanged;
             current.VisionFlowRunFinished -= FlowFinished;
-            if (loaded is INotifyPropertyChanged observable) observable.PropertyChanged += FlowStateChanged;
-            loaded.VisionFlowRunFinished += FlowFinished;
+            _previews.Remove(current);
+            if (isActive)
+            {
+                if (loaded is INotifyPropertyChanged observable) observable.PropertyChanged += FlowStateChanged;
+                loaded.VisionFlowRunFinished += FlowFinished;
+            }
             flows[index] = loaded;
             _visionFlowRepository.Init(flows);
             OnPropertyChanged(nameof(VisionFlows));
@@ -191,7 +222,7 @@ namespace EQX.TemplateProject.MVVM.ViewModels
 
         private void FlowStateChanged(object? sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName != "State") return;
+            if (e.PropertyName != nameof(IVisionFlow.State)) return;
             Application.Current.Dispatcher.BeginInvoke(() =>
             {
                 OnPropertyChanged(nameof(IsBusy));
@@ -201,9 +232,12 @@ namespace EQX.TemplateProject.MVVM.ViewModels
 
         private void FlowFinished(object sender, IObjectCollection outputs)
         {
+            var flow = (IVisionFlow)sender;
+            var bitmap = CapturePreview(flow);
             Application.Current.Dispatcher.BeginInvoke(() =>
             {
-                var flow = (IVisionFlow)sender;
+                if (!isActive || !VisionFlows.Contains(flow)) return;
+                _previews[flow] = bitmap;
                 if (flow != SelectedVisionFlow) return;
                 var error = flow.VisionTools.FirstOrDefault(t => !string.IsNullOrEmpty(t.ErrorMessage))?.ErrorMessage;
                 StatusMessage = !string.IsNullOrEmpty(error) ? $"Tool error: {error}"
@@ -211,7 +245,7 @@ namespace EQX.TemplateProject.MVVM.ViewModels
                     : "Flow completed";
                 if (string.IsNullOrEmpty(error) && flow.State == ERunState.Done) Log.Info($"Flow '{flow.Name}' completed in {flow.ExecuteTime} ms.");
                 else Log.Error($"Flow '{flow.Name}' failed: {StatusMessage}");
-                RefreshPreview(flow);
+                PreviewImage = bitmap;
                 OnPropertyChanged(nameof(IsBusy));
                 OnPropertyChanged(nameof(CanEdit));
             });
@@ -219,36 +253,70 @@ namespace EQX.TemplateProject.MVVM.ViewModels
 
         private void RefreshPreview(IVisionFlow flow)
         {
+            if (!_previews.TryGetValue(flow, out var bitmap) && flow.State != ERunState.Running)
+                _previews[flow] = bitmap = CapturePreview(flow);
+            PreviewImage = bitmap;
+            StatusMessage = $"{flow.Name}: {flow.State}";
+        }
+        private static BitmapSource? CapturePreview(IVisionFlow flow)
+        {
             var outputs = flow.Outputs.Keys;
             var annotated = outputs?.FirstOrDefault(k => k.Key == "AnnotatedImage")?.Value as Mat;
             var gray = outputs?.FirstOrDefault(k => k.Type == typeof(Image8Grey))?.Value as Image8Grey;
-            SetPreview(annotated is { IsDisposed: false } && !annotated.Empty() ? annotated
+            return CreateBitmap(annotated is { IsDisposed: false } && !annotated.Empty() ? annotated
                 : gray is { IsDisposed: false, Width: > 0 } ? gray.ToMat() : null);
         }
 
         private void SetPreview(Mat? image)
         {
-            PreviewImage = null;
-            if (image == null || image.IsDisposed || image.Empty()) return;
+            _previews[SelectedVisionFlow] = PreviewImage = CreateBitmap(image);
+        }
+
+        private static BitmapSource? CreateBitmap(Mat? image)
+        {
+            if (image == null || image.IsDisposed || image.Empty()) return null;
             var bitmap = image.ToBitmapSource();
             bitmap.Freeze();
-            PreviewImage = bitmap;
+            return bitmap;
         }
 
         public void LoadImageFromFile(string path)
         {
             if (!CanEdit) return;
-            using var image = Cv2.ImRead(path, ImreadModes.Grayscale);
-            if (image.Empty()) throw new InvalidOperationException("Could not read the selected image.");
+            using var image = Image8Grey.FromFile(path);
+            var grab = ConfigureGrab(useFolder: false);
+            grab.Parameters["ImagePath"] = Path.GetFullPath(path);
+            SetPreview(image.ToMat());
+            SetStatus($"{SelectedVisionFlow.Name}: {Path.GetFileName(path)}. Select Run to execute the flow.");
+        }
+        public void LoadFolderFromPath(string folderPath)
+        {
+            if (!CanEdit) return;
+            string[] extensions = { ".bmp", ".jpg", ".jpeg", ".png", ".tif", ".tiff" };
+            var files = Directory.GetFiles(folderPath)
+                .Where(f => extensions.Contains(Path.GetExtension(f).ToLowerInvariant()))
+                .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            if (files.Length == 0)
+                throw new InvalidOperationException("No image files found in the selected folder.");
+
+            using var image = Image8Grey.FromFile(files[0]);
+            var grab = ConfigureGrab(useFolder: true);
+            grab.Parameters["FolderPath"] = Path.GetFullPath(folderPath);
+            grab.Parameters["FolderIndex"] = 0;
+
+            SetPreview(image.ToMat());
+            SetStatus($"{SelectedVisionFlow.Name}: folder '{Path.GetFullPath(folderPath)}' ({files.Length} images). Ready for Run / Simulation DryRun.");
+        }
+        private GrabTool ConfigureGrab(bool useFolder)
+        {
             var grab = SelectedVisionFlow.VisionTools.OfType<GrabTool>().FirstOrDefault()
                 ?? throw new InvalidOperationException("The flow has no GrabTool. Add a GrabTool from ToolList first.");
             grab.Parameters["IsUseCamera"] = false;
-            grab.Parameters["IsUseFolder"] = false;
             grab.Parameters["IsUseDataBase"] = true;
+            grab.Parameters["IsUseFolder"] = useFolder;
             grab.Parameters["ReadMode"] = ImreadModes.Grayscale;
-            grab.Parameters["ImagePath"] = Path.GetFullPath(path);
-            SetPreview(image);
-            SetStatus($"{SelectedVisionFlow.Name}: {Path.GetFileName(path)}. Select Run to execute the flow.");
+            return grab;
         }
 
         public void SaveFlowToFile(string path)
@@ -276,13 +344,13 @@ namespace EQX.TemplateProject.MVVM.ViewModels
         {
             if (!CanEdit) return;
             var flow = SerializeHelper.LoadVisionFlow(path);
-            ApplyLoadedFlow(flow, path);
+            ApplyLoadedFlow(SelectedVisionFlow, flow, path);
         }
 
-        private void ApplyLoadedFlow(IVisionFlow flow, string path)
+        private void ApplyLoadedFlow(IVisionFlow current, IVisionFlow flow, string path)
         {
-            ReplaceFlow(SelectedVisionFlow, flow);
-            SetStatus($"Flow '{SelectedVisionFlow.Name}' loaded: {path}. Check the GrabTool image path after moving files.");
+            ReplaceFlow(current, flow);
+            SetStatus($"Flow '{flow.Name}' loaded: {path}. Check the GrabTool image path after moving files.");
         }
 
         private async Task SaveFlowAsync(string path)
@@ -292,8 +360,11 @@ namespace EQX.TemplateProject.MVVM.ViewModels
             SetStatus($"Flow '{flow.Name}' saved: {path}");
         }
 
-        private async Task LoadFlowAsync(string path) =>
-            ApplyLoadedFlow(await Task.Run(() => SerializeHelper.LoadVisionFlow(path)), path);
+        private async Task LoadFlowAsync(string path)
+        {
+            var current = SelectedVisionFlow;
+            ApplyLoadedFlow(current, await Task.Run(() => SerializeHelper.LoadVisionFlow(path)), path);
+        }
 
         private static bool Confirm(string message) => MessageBoxEx.ShowDialog(message) == true;
 
@@ -307,11 +378,10 @@ namespace EQX.TemplateProject.MVVM.ViewModels
         private async Task ExecuteAsync(string message, Func<Task> action)
         {
             if (!CanEdit) return;
-            IsSaving = true;
             BusyMessage = message;
             try { await action(); }
             catch (Exception ex) { ReportError(ex); }
-            finally { IsSaving = false; BusyMessage = string.Empty; }
+            finally { BusyMessage = string.Empty; }
         }
 
         private void SetLight(bool enabled)
@@ -362,7 +432,6 @@ namespace EQX.TemplateProject.MVVM.ViewModels
                 }
                 catch (Exception ex) { ReportError(new InvalidOperationException($"Could not load flow '{current.Name}'.", ex)); }
             }
-            PreviewImage = null;
         }
     }
 }
