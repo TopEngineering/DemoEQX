@@ -18,6 +18,13 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using EQX.TemplateProject.Defines.Vision;
+using EQX.Vision.Algorithms;
+using EQX.Vision.Algorithms.Helpers;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Configuration;
+using OpenCvSharp;
+using System.IO;
+using EQX.TemplateProject.Services;
 
 namespace EQX.TemplateProject.Process
 {
@@ -245,6 +252,9 @@ namespace EQX.TemplateProject.Process
                         break;
                     }
                     Log.Debug("Vision Inspect 1");
+#if SIMULATION
+                    StartSimulationInspect(ECylinder.PickHead1);
+#endif
                     Step.RunStep++;
                     break;
                 case EVisionProcessCheckStep.VisionInspect1_Wait:
@@ -278,6 +288,9 @@ namespace EQX.TemplateProject.Process
                         break;
                     }
                     Log.Debug("Vision Inspect 2");
+#if SIMULATION
+                    StartSimulationInspect(ECylinder.PickHead2);
+#endif
                     Step.RunStep++;
                     break;
                 case EVisionProcessCheckStep.VisionInspect2_Wait:
@@ -374,5 +387,95 @@ namespace EQX.TemplateProject.Process
             }
         }
 #endregion
+
+        #region Simulation Vision Helpers
+#if SIMULATION
+        private const int FlowTimeoutMs = 10000;
+        private static readonly HashSet<string> ImageExtensions = new(StringComparer.OrdinalIgnoreCase)
+            { ".bmp", ".jpg", ".jpeg", ".png", ".tif", ".tiff" };
+
+        private void StartSimulationInspect(ECylinder head)
+        {
+            if (Recipe.SkipVisionCheck) return;
+            try
+            {
+                var flow = ResolveFlowForHead(head);
+                string image = PrepareGrabTool(flow);
+                _ = flow.RunAsync(FlowTimeoutMs);
+                Wait(FlowTimeoutMs, () => flow.State != ERunState.Running);
+                Log.Info($"Simulation image source: {flow.Name} | {image}");
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"Could not load the simulation image for {head}.", ex);
+            }
+        }
+
+        private IVisionFlow ResolveFlowForHead(ECylinder head)
+        {
+            var services = App.AppHost?.Services
+                ?? throw new InvalidOperationException("Application services are not available.");
+            var repository = services.GetRequiredService<IVisionFlowRepository>();
+            var flows = repository.GetAll();
+            if (!flows.Any())
+            {
+                var configuration = services.GetRequiredService<IConfiguration>();
+                var selector = services.GetRequiredService<RecipeSelector>();
+                string? root = configuration["Folders:RecipeFolder"];
+                string? recipe = selector.RecipeSetting?.CurrentRecipe;
+                var loaded = new List<IVisionFlow>();
+                if (!string.IsNullOrWhiteSpace(root) && !string.IsNullOrWhiteSpace(recipe))
+                {
+                    foreach (string name in new[] { "Picker 1", "Picker 2" })
+                    {
+                        string path = Path.Combine(root, recipe, "VisionFlow", name.Replace(" ", "") + ".json");
+                        if (!File.Exists(path)) continue;
+                        try
+                        {
+                            var flow = SerializeHelper.LoadVisionFlow(path);
+                            if (flow is VisionFlow editable) editable.Name = name;
+                            loaded.Add(flow);
+                        }
+                        catch (Exception ex) { Log.Error($"Could not load vision flow '{name}'.", ex); }
+                    }
+                }
+                if (loaded.Count > 0) repository.Init(loaded);
+                flows = repository.GetAll();
+                if (!flows.Any() && _flow != null) return _flow;
+            }
+
+            string expected = head == ECylinder.PickHead1 ? "Picker 1" : "Picker 2";
+            return flows.FirstOrDefault(f => string.Equals(f.Name, expected, StringComparison.OrdinalIgnoreCase))
+                ?? throw new InvalidOperationException($"No vision flow configured for {expected}.");
+        }
+
+        private static string PrepareGrabTool(IVisionFlow flow)
+        {
+            var grab = flow.VisionTools.OfType<GrabTool>().FirstOrDefault()
+                ?? throw new InvalidOperationException($"Flow '{flow.Name}' has no GrabTool.");
+            grab.Parameters["IsUseCamera"] = false;
+            grab.Parameters["IsUseDataBase"] = true;
+            grab.Parameters["ReadMode"] = ImreadModes.Grayscale;
+            VisionImageFiles.PrepareSource(grab);
+
+            if (Convert.ToBoolean(grab.Parameters["IsUseFolder"]))
+            {
+                string folder = Convert.ToString(grab.Parameters["FolderPath"]) ?? string.Empty;
+                var files = Directory.Exists(folder)
+                    ? Directory.EnumerateFiles(folder)
+                        .Where(f => ImageExtensions.Contains(Path.GetExtension(f)))
+                        .OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToArray()
+                    : Array.Empty<string>();
+                if (files.Length == 0) throw new InvalidOperationException($"No images in folder '{folder}'.");
+                int index = Convert.ToInt32(grab.Parameters["FolderIndex"]);
+                return Path.GetFileName(files[((index % files.Length) + files.Length) % files.Length]);
+            }
+
+            string path = Convert.ToString(grab.Parameters["ImagePath"]) ?? string.Empty;
+            if (!File.Exists(path)) throw new FileNotFoundException("No valid simulation image configured.", path);
+            return Path.GetFileName(path);
+        }
+#endif
+        #endregion
     }
 }

@@ -353,7 +353,7 @@ namespace EQX.TemplateProject.Process
                     Wait(200);
 #else
                     Wait((int)(_recipeList.CommonRecipe.MotionMoveTimeOut * 1000),
-                        () => XAxis.IsOnPosition(_recipeList.TransferRecipe.ReadyX));
+                        () => XAxis.IsOnPosition(_recipeList.TransferRecipe.XAxisReadyPosition));
 #endif
                     Step.RunStep++;
                     break;
@@ -372,7 +372,7 @@ namespace EQX.TemplateProject.Process
                     Wait(200);
 #else
                     Wait((int)(_recipeList.CommonRecipe.MotionMoveTimeOut * 1000),
-                        () => YAxis.IsOnPosition(_recipeList.TransferRecipe.ReadyY));
+                        () => YAxis.IsOnPosition(_recipeList.TransferRecipe.YAxisReadyPosition));
 #endif
                     Step.RunStep++;
                     break;
@@ -391,7 +391,7 @@ namespace EQX.TemplateProject.Process
                     Wait(200);
 #else
                     Wait((int)(_recipeList.CommonRecipe.MotionMoveTimeOut * 1000),
-                        () => ZAxis.IsOnPosition(_recipeList.TransferRecipe.ReadyZ));
+                        () => ZAxis.IsOnPosition(_recipeList.TransferRecipe.ZAxisReadyPosition));
 #endif
                     Step.RunStep++;
                     break;
@@ -432,7 +432,7 @@ namespace EQX.TemplateProject.Process
                     Wait(100);
 #else
                     Wait((int)(_recipeList.CommonRecipe.MotionMoveTimeOut * 1000),
-                        () => XAxis.IsOnPosition(_recipeList.TransferRecipe.PickX));
+                        () => XAxis.IsOnPosition(_recipeList.TransferRecipe.XAxisPickPosition));
 #endif
                     Step.RunStep++;
                     break;
@@ -454,7 +454,7 @@ namespace EQX.TemplateProject.Process
                     Wait(100);
 #else
                     Wait((int)(_recipeList.CommonRecipe.MotionMoveTimeOut * 1000),
-                        () => YAxis.IsOnPosition(_recipeList.TransferRecipe.PickY));
+                        () => YAxis.IsOnPosition(_recipeList.TransferRecipe.YAxisPickPosition));
 #endif
                     Step.RunStep++;
                     break;
@@ -950,7 +950,7 @@ namespace EQX.TemplateProject.Process
                     Wait(100);
 #else
                     Wait((int)(_recipeList.CommonRecipe.MotionMoveTimeOut * 1000),
-                        () => XAxis.IsOnPosition(_recipeList.TransferRecipe.PlaceX));
+                        () => XAxis.IsOnPosition(_recipeList.TransferRecipe.XAxisPlacePosition));
 #endif
                     Step.RunStep++;
                     break;
@@ -972,7 +972,7 @@ namespace EQX.TemplateProject.Process
                     Wait(100);
 #else
                     Wait((int)(_recipeList.CommonRecipe.MotionMoveTimeOut * 1000),
-                        () => YAxis.IsOnPosition(_recipeList.TransferRecipe.PlaceY));
+                        () => YAxis.IsOnPosition(_recipeList.TransferRecipe.YAxisPlacePosition));
 #endif
                     Step.RunStep++;
                     break;
@@ -994,7 +994,7 @@ namespace EQX.TemplateProject.Process
                     Wait(100);
 #else
                     Wait((int)(_recipeList.CommonRecipe.MotionMoveTimeOut * 1000),
-                        () => ZAxis.IsOnPosition(_recipeList.TransferRecipe.PlaceZ));
+                        () => ZAxis.IsOnPosition(_recipeList.TransferRecipe.ZAxisPlacePosition));
 #endif
                     Step.RunStep++;
                     break;

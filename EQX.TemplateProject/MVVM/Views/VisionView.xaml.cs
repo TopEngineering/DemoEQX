@@ -1,13 +1,8 @@
-using EQX.Core.Vision.Algorithms;
+using EQX.Core.Recipe;
 using EQX.TemplateProject.MVVM.ViewModels;
-using EQX.Vision.Algorithms;
-using EQX.VisionUI.WPF.Controls;
-using EQX.VisionUI.WPF.MVVM.Views.VisionToolEditParameterViews;
-using System.Windows;
+using EQX.UI.Controls;
 using System.Windows.Controls;
-using System.Windows.Data;
 using System.Windows.Input;
-using System.Windows.Media;
 
 namespace EQX.TemplateProject.MVVM.Views
 {
@@ -19,57 +14,23 @@ namespace EQX.TemplateProject.MVVM.Views
             Loaded += (_, _) => (DataContext as VisionViewModel)?.Activate();
         }
 
-        private void FlowView_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        private void TextBox_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
         {
-            if (e.ClickCount != 2 || DataContext is not VisionViewModel { CanEdit: true }) return;
-            for (var element = e.OriginalSource as DependencyObject; element != null;
-                element = element is FrameworkContentElement content ? content.Parent : VisualTreeHelper.GetParent(element))
-            {
-                if (element is not VisionToolDragModeView { DataContext: IVisionTool tool }) continue;
-                e.Handled = true;
-                OpenToolSettings(tool);
-                return;
-            }
-        }
+            if (sender is not TextBox textBox || DataContext is not VisionViewModel viewModel) return;
 
-        private void OpenToolSettings(IVisionTool tool)
-        {
-            try
-            {
-                var existing = Application.Current.Windows.OfType<Window>().FirstOrDefault(w => ReferenceEquals(w.Tag, tool));
-                if (existing != null) { existing.Activate(); return; }
+            bool isLight = string.Equals(textBox.Tag?.ToString(), "Light Value", StringComparison.Ordinal);
+            double current = isLight ? viewModel.Recipe.UnderVision_LightLevel : viewModel.Recipe.UnderCamera_ExposureTime;
+            var minMax = isLight
+                ? new SingleRecipeMinMaxAttribute { Min = 0, Max = 255 }
+                : new SingleRecipeMinMaxAttribute { Min = 0, Max = 30000 };
 
-                FrameworkElement editor = tool switch
-                {
-                    FindBlobTool => new FindBlobToolView(),
-                    GrabTool => new GrabToolSettingsView(),
-                    InputTool => new InputToolEditParameterView(),
-                    OutputTool => new OutputToolEditParameterView(),
-                    _ => new ContentControl
-                    {
-                        Content = tool,
-                        ContentTemplate = Application.Current.TryFindResource(new DataTemplateKey(tool.GetType())) as DataTemplate
-                            ?? (DataTemplate)Application.Current.FindResource("SettingView")
-                    }
-                };
-                editor.DataContext = tool;
-                var window = new Window
-                {
-                    Title = tool.Name + " - Settings",
-                    Tag = tool,
-                    Content = editor,
-                    Owner = Window.GetWindow(this),
-                    Width = 1100,
-                    Height = 750,
-                    WindowStartupLocation = WindowStartupLocation.CenterOwner
-                };
-                window.SetBinding(IsEnabledProperty, new Binding(nameof(VisionViewModel.CanEdit)) { Source = DataContext });
-                window.Show();
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(ex.Message, "Vision tool settings", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
+            var dataEditor = new DataEditor(current, minMax);
+            if (dataEditor.ShowDialog() != true) return;
+
+            if (isLight)
+                viewModel.Recipe.UnderVision_LightLevel = Math.Clamp((int)Math.Round(dataEditor.NewValue), 0, 255);
+            else
+                viewModel.Recipe.UnderCamera_ExposureTime = Math.Clamp(dataEditor.NewValue, 0, 30000);
         }
     }
 }

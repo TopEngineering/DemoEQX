@@ -4,115 +4,189 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:vm="clr-namespace:EQX.TemplateProject.MVVM.ViewModels"
-             xmlns:vision="clr-namespace:EQX.VisionUI.WPF.Controls;assembly=EQX.VisionUI.WPF"
-             mc:Ignorable="d" x:Name="root" Background="#F4F6F8" Foreground="#1F2937"
+             xmlns:visionUI="clr-namespace:EQX.VisionUI.WPF.Controls;assembly=EQX.VisionUI.WPF"
+             mc:Ignorable="d"
+             x:Name="root"
              d:DataContext="{d:DesignInstance Type=vm:VisionViewModel}"
-             d:DesignHeight="850" d:DesignWidth="1400">
-    <UserControl.Resources>
-        <Style x:Key="ToolbarButton" TargetType="Button" BasedOn="{StaticResource ActionButtonStyle}">
-            <Setter Property="MinWidth" Value="90"/>
-            <Setter Property="MinHeight" Value="38"/>
-            <Setter Property="Margin" Value="6,0,0,0"/>
-        </Style>
-        <Style x:Key="SettingBox" TargetType="TextBox">
-            <Setter Property="Width" Value="110"/>
-            <Setter Property="MinHeight" Value="38"/>
-            <Setter Property="FontSize" Value="16"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
-            <Setter Property="HorizontalContentAlignment" Value="Right"/>
-            <Setter Property="Padding" Value="8,0"/>
-        </Style>
-        <Style x:Key="SaveSettingButton" TargetType="Button" BasedOn="{StaticResource ToolbarButton}">
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding ElementName=LightValueBox, Path=(Validation.HasError)}" Value="True"><Setter Property="IsEnabled" Value="False"/></DataTrigger>
-                <DataTrigger Binding="{Binding ElementName=ExposureTimeBox, Path=(Validation.HasError)}" Value="True"><Setter Property="IsEnabled" Value="False"/></DataTrigger>
-            </Style.Triggers>
-        </Style>
-    </UserControl.Resources>
-    <Grid Margin="12">
+             d:DesignHeight="850"
+             d:DesignWidth="1400">
+    <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="20*" />
         </Grid.RowDefinitions>
-        <ListBox ItemsSource="{Binding VisionFlows}"
-                 SelectedItem="{Binding SelectedVisionFlow, Mode=TwoWay}"
-                 BorderThickness="0" Background="Transparent" Margin="0,0,0,10"
-                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-            <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ListBox.ItemsPanel>
-            <ListBox.ItemContainerStyle>
-                <Style TargetType="ListBoxItem">
-                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-                    <Setter Property="Margin" Value="3,0"/>
-                    <Setter Property="Template">
-                        <Setter.Value>
-                            <ControlTemplate TargetType="ListBoxItem">
-                                <Border x:Name="Selection" Background="#EEF2F6" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="3" Padding="16,12">
-                                    <TextBlock Text="{Binding Name}" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-                                </Border>
-                                <ControlTemplate.Triggers>
-                                    <Trigger Property="IsSelected" Value="True">
-                                        <Setter TargetName="Selection" Property="Background" Value="#DCEBFA"/>
-                                        <Setter TargetName="Selection" Property="BorderBrush" Value="#2474B5"/>
-                                        <Setter Property="Foreground" Value="#14568C"/>
-                                    </Trigger>
-                                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Selection" Property="BorderBrush" Value="#2474B5"/></Trigger>
-                                </ControlTemplate.Triggers>
-                            </ControlTemplate>
-                        </Setter.Value>
-                    </Setter>
-                </Style>
-            </ListBox.ItemContainerStyle>
-        </ListBox>
-        <Border Grid.Row="1" IsEnabled="{Binding CanEdit}" Background="White" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="3" Padding="12" Margin="0,0,0,10">
-            <WrapPanel>
-                <StackPanel Orientation="Horizontal" Margin="0,4,24,4">
-                    <TextBlock Text="Light Value" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                    <TextBox x:Name="LightValueBox" Style="{StaticResource SettingBox}"
-                             Text="{Binding Recipe.UnderVision_LightLevel, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True}"/>
-                    <Button Content="Light On" Style="{StaticResource SaveSettingButton}" Command="{Binding LightOnCommand}"/>
-                    <Button Content="Light Off" Style="{StaticResource ToolbarButton}" Command="{Binding LightOffCommand}"/>
-                    <Button Content="Save" Style="{StaticResource SaveSettingButton}" Command="{Binding SaveSettingsCommand}"/>
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Margin="0,4,0,4">
-                    <TextBlock Text="Exposure Time (µs)" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                    <TextBox x:Name="ExposureTimeBox" Style="{StaticResource SettingBox}"
-                             Text="{Binding Recipe.UnderCamera_ExposureTime, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True}"/>
-                    <Button Content="Save" Style="{StaticResource SaveSettingButton}" Command="{Binding SaveSettingsCommand}"/>
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Margin="18,4,0,4">
-                    <Button Content="Load Image" Style="{StaticResource ToolbarButton}" Command="{Binding LoadImageCommand}"/>
-                    <Button Content="Load Folder" Style="{StaticResource ToolbarButton}" Command="{Binding LoadFolderCommand}"/>
-                    <Button Content="Import Flow" Style="{StaticResource ToolbarButton}" Command="{Binding ImportFlowCommand}"/>
-                    <Button Content="Export Flow" Style="{StaticResource ToolbarButton}" Command="{Binding ExportFlowCommand}"/>
-                </StackPanel>
-            </WrapPanel>
-        </Border>
+
+        <ItemsControl ItemsSource="{Binding VisionFlows}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <RadioButton Content="{Binding Name}"
+                                 FontSize="20"
+                                 GroupName="VISION_FLOW_SELECTION"
+                                 Command="{Binding DataContext.VisionFlowSelectCommand, ElementName=root}"
+                                 CommandParameter="{Binding}"
+                                 Style="{StaticResource ButtonLikeRadioButtonStyle}">
+                        <RadioButton.IsChecked>
+                            <MultiBinding Converter="{StaticResource EqualityConverter}"
+                                          Mode="OneWay">
+                                <Binding Path="DataContext.SelectedVisionFlow"
+                                         RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                <Binding Path="." />
+                            </MultiBinding>
+                        </RadioButton.IsChecked>
+                    </RadioButton>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <UniformGrid Rows="1" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+        </ItemsControl>
+
+        <StackPanel Orientation="Horizontal"
+                    Margin="0 3 0 3"
+                    IsEnabled="{Binding CanEdit}"
+                    Grid.Row="1">
+            <TextBox Width="200"
+                     FontSize="16"
+                     Tag="Light Value"
+                     PreviewMouseLeftButtonUp="TextBox_MouseLeftButtonUp"
+                     VerticalContentAlignment="Center"
+                     IsReadOnly="True"
+                     Cursor="Hand"
+                     Style="{StaticResource TextBoxWithDescriptionStyle}"
+                     Text="{Binding Recipe.UnderVision_LightLevel}" />
+            <Button Content="Light On"
+                    Width="100"
+                    FontSize="14"
+                    Command="{Binding LightOnCommand}"
+                    Margin="5 2 0 2" />
+            <Button Content="Light Off"
+                    Width="100"
+                    FontSize="14"
+                    Command="{Binding LightOffCommand}"
+                    Margin="5 2 0 2" />
+            <Button Content="Save"
+                    Width="100"
+                    FontSize="14"
+                    Command="{Binding SaveSettingsCommand}"
+                    Margin="5 2 0 2" />
+
+            <TextBox Width="220"
+                     FontSize="16"
+                     Margin="40 0 0 0"
+                     Tag="Exposure Time"
+                     PreviewMouseLeftButtonUp="TextBox_MouseLeftButtonUp"
+                     IsReadOnly="True"
+                     Cursor="Hand"
+                     Style="{StaticResource TextBoxWithDescriptionStyle}"
+                     VerticalContentAlignment="Center"
+                     Text="{Binding Recipe.UnderCamera_ExposureTime}" />
+            <Button Content="Save"
+                    Width="100"
+                    FontSize="14"
+                    Command="{Binding SaveSettingsCommand}"
+                    Margin="5 2 0 2" />
+
+            <Button Content="Load Image"
+                    Width="105"
+                    FontSize="14"
+                    Command="{Binding LoadImageCommand}"
+                    Margin="30 2 0 2" />
+            <Button Content="Load Folder"
+                    Width="105"
+                    FontSize="14"
+                    Command="{Binding LoadFolderCommand}"
+                    Margin="5 2 0 2" />
+            <Button Content="Import Flow"
+                    Width="105"
+                    FontSize="14"
+                    Command="{Binding ImportFlowCommand}"
+                    Margin="5 2 0 2" />
+            <Button Content="Export Flow"
+                    Width="105"
+                    FontSize="14"
+                    Command="{Binding ExportFlowCommand}"
+                    Margin="5 2 0 2" />
+        </StackPanel>
+
         <Grid Grid.Row="2">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="6"/><ColumnDefinition Width="300" MinWidth="200"/></Grid.ColumnDefinitions>
-        <vision:FlowView PreviewMouseLeftButtonDown="FlowView_PreviewMouseLeftButtonDown"
-                         IsEnabled="{Binding DataContext.CanEdit, ElementName=root}"
-                         VisionFlow="{Binding DataContext.SelectedVisionFlow, ElementName=root}"
-                         ToolList="{Binding DataContext.VisionTools, ElementName=root}"
-                         SaveCommand="{Binding DataContext.SaveFlowCommand, ElementName=root}"
-                         LoadCommand="{Binding DataContext.LoadFlowCommand, ElementName=root}"/>
-            <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Stretch" Background="#CBD5E1"/>
-            <GroupBox Grid.Column="2" Header="Image Preview" Margin="8,0,0,0">
-                <Grid Background="#17212B">
-                    <TextBlock Text="Select Load Image to choose a test image" Foreground="White" TextWrapping="Wrap" Margin="12" HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers>
-                            <DataTrigger Binding="{Binding PreviewImage}" Value="{x:Null}"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
-                        </Style.Triggers></Style></TextBlock.Style>
-                    </TextBlock>
-                    <Image Source="{Binding PreviewImage}" Stretch="Uniform"/>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="6" />
+                <ColumnDefinition Width="340" MinWidth="220" />
+            </Grid.ColumnDefinitions>
+
+            <visionUI:FlowView IsEnabled="{Binding DataContext.CanEdit, ElementName=root}"
+                               VisionFlow="{Binding DataContext.SelectedVisionFlow, ElementName=root}"
+                               ToolList="{Binding DataContext.VisionTools, ElementName=root}"
+                               SaveCommand="{Binding DataContext.SaveFlowCommand, ElementName=root}"
+                               LoadCommand="{Binding DataContext.LoadFlowCommand, ElementName=root}" />
+
+            <GridSplitter Grid.Column="1"
+                          Width="6"
+                          HorizontalAlignment="Stretch"
+                          Background="#CBD5E1" />
+
+            <GroupBox Grid.Column="2"
+                      Header="Image Preview"
+                      Margin="4,0,0,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid Background="#17212B">
+                        <TextBlock Text="No preview image yet. Select Load Image / Load Folder or run Simulation DryRun."
+                                   Foreground="White"
+                                   TextWrapping="Wrap"
+                                   Margin="12"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   TextAlignment="Center">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding PreviewImage}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <Image Source="{Binding PreviewImage}"
+                               Stretch="Uniform" />
+                    </Grid>
+                    <StackPanel Grid.Row="1"
+                                Margin="4,6,4,2">
+                        <TextBlock Text="{Binding LightStatus}"
+                                   Foreground="#14568C"
+                                   FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding StatusMessage}"
+                                   Foreground="#334155"
+                                   TextWrapping="Wrap"
+                                   Margin="0,2,0,0" />
+                    </StackPanel>
                 </Grid>
             </GroupBox>
         </Grid>
-        <StackPanel Grid.Row="3" Margin="4,8,4,0">
-            <TextBlock Text="{Binding BusyMessage}" FontWeight="SemiBold" Foreground="#14568C"/>
-            <TextBlock Text="{Binding LightStatus}" Foreground="#14568C" FontWeight="SemiBold"/>
-            <TextBlock Text="{Binding StatusMessage}" Foreground="#334155" TextWrapping="Wrap" Margin="0,4,0,0"/>
-        </StackPanel>
+
+        <Grid Visibility="{Binding IsSaving, Converter={StaticResource BooleanToVisibilityConverter}}"
+              Grid.RowSpan="3"
+              d:Visibility="Hidden">
+            <Border Background="#80000000" />
+            <StackPanel HorizontalAlignment="Center"
+                        VerticalAlignment="Center">
+                <ProgressBar Width="200"
+                             IsIndeterminate="True" />
+                <TextBlock Text="{Binding BusyMessage}"
+                           Foreground="White"
+                           FontSize="16"
+                           HorizontalAlignment="Center"
+                           Margin="0,10,0,0" />
+            </StackPanel>
+        </Grid>
     </Grid>
 </UserControl>

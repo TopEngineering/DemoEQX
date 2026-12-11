@@ -62,6 +62,7 @@ namespace EQX.TemplateProject.MVVM.ViewModels
             }
         }
 
+        public IRelayCommand<IVisionFlow> VisionFlowSelectCommand { get; }
         public IRelayCommand LightOnCommand { get; }
         public IRelayCommand LightOffCommand { get; }
         public IRelayCommand SaveSettingsCommand { get; }
@@ -91,6 +92,8 @@ namespace EQX.TemplateProject.MVVM.ViewModels
                     new InputTool(), new OutputTool(), new GrabTool(), new ShowImageTool(),
                     new ConvertColorTool(), new ThresholdTool(), new AdaptiveThresholdTool(),
                     new SmoothingTool(), new ErodeTool(), new DilateTool(), new InRangeTool(), new FindBlobTool(),
+                    new PMAlignTool(), new FixtureTool(), new FindLineTool(), new FindCircleTool(),
+                    new FindEllipseTool(), new IntersectLineLineTool(), new ScriptTool(),
                     new ConvertMatToCogImage(), new ConvertCogImageToMat(),
                     new EQX.Vision.Algorithms.Tool.CogTool.CognexPMAlignTool(),
                     new EQX.Vision.Algorithms.Tool.CogTool.CognexFindBlobTool(),
@@ -105,6 +108,10 @@ namespace EQX.TemplateProject.MVVM.ViewModels
                 });
             selectedVisionFlow = VisionFlows.First();
 
+            VisionFlowSelectCommand = new RelayCommand<IVisionFlow>(flow =>
+            {
+                if (flow != null) SelectedVisionFlow = flow;
+            });
             LightOnCommand = new RelayCommand(() => Execute(() => SetLight(true)));
             LightOffCommand = new RelayCommand(() => Execute(() => SetLight(false)));
             SaveSettingsCommand = new RelayCommand(() => Execute(() =>
@@ -144,14 +151,16 @@ namespace EQX.TemplateProject.MVVM.ViewModels
 
         public void Activate()
         {
-            if (isActive) return;
-            isActive = true;
-            MachineStatus.PropertyChanged += MachineStatusChanged;
-            _recipeSelector.PropertyChanged += RecipeChanged;
-            foreach (var flow in VisionFlows)
+            if (!isActive)
             {
-                if (flow is INotifyPropertyChanged observable) observable.PropertyChanged += FlowStateChanged;
-                flow.VisionFlowRunFinished += FlowFinished;
+                isActive = true;
+                MachineStatus.PropertyChanged += MachineStatusChanged;
+                _recipeSelector.PropertyChanged += RecipeChanged;
+                foreach (var flow in VisionFlows)
+                {
+                    if (flow is INotifyPropertyChanged observable) observable.PropertyChanged += FlowStateChanged;
+                    flow.VisionFlowRunFinished += FlowFinished;
+                }
             }
             SelectedVisionFlow = VisionFlows.FirstOrDefault(f => f.Name == SelectedVisionFlow.Name) ?? VisionFlows.First();
             RefreshPreview(SelectedVisionFlow);
@@ -238,11 +247,11 @@ namespace EQX.TemplateProject.MVVM.ViewModels
             {
                 if (!isActive || !VisionFlows.Contains(flow)) return;
                 _previews[flow] = bitmap;
-                if (flow != SelectedVisionFlow) return;
+                if (flow != SelectedVisionFlow && MachineStatus.IsStandByProcessMode) return;
                 var error = flow.VisionTools.FirstOrDefault(t => !string.IsNullOrEmpty(t.ErrorMessage))?.ErrorMessage;
-                StatusMessage = !string.IsNullOrEmpty(error) ? $"Tool error: {error}"
-                    : flow.State != ERunState.Done ? $"Flow error: {flow.ErrorMessage}"
-                    : "Flow completed";
+                StatusMessage = !string.IsNullOrEmpty(error) ? $"{flow.Name} tool error: {error}"
+                    : flow.State != ERunState.Done ? $"{flow.Name} flow error: {flow.ErrorMessage}"
+                    : $"{flow.Name}: completed ({flow.ExecuteTime} ms)";
                 if (string.IsNullOrEmpty(error) && flow.State == ERunState.Done) Log.Info($"Flow '{flow.Name}' completed in {flow.ExecuteTime} ms.");
                 else Log.Error($"Flow '{flow.Name}' failed: {StatusMessage}");
                 PreviewImage = bitmap;
@@ -261,7 +270,8 @@ namespace EQX.TemplateProject.MVVM.ViewModels
         private static BitmapSource? CapturePreview(IVisionFlow flow)
         {
             var outputs = flow.Outputs.Keys;
-            var annotated = outputs?.FirstOrDefault(k => k.Key == "AnnotatedImage")?.Value as Mat;
+            var annotated = outputs?.FirstOrDefault(k => k.Key == "AnnotatedImage")?.Value as Mat
+                ?? outputs?.FirstOrDefault(k => k.Type == typeof(Mat))?.Value as Mat;
             var gray = outputs?.FirstOrDefault(k => k.Type == typeof(Image8Grey))?.Value as Image8Grey;
             return CreateBitmap(annotated is { IsDisposed: false } && !annotated.Empty() ? annotated
                 : gray is { IsDisposed: false, Width: > 0 } ? gray.ToMat() : null);
