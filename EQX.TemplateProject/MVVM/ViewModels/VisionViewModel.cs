@@ -2,8 +2,10 @@ using CommunityToolkit.Mvvm.Input;
 using EQX.Core.Common;
 using EQX.Core.LightController;
 using EQX.Core.Vision.Algorithms;
+using EQX.TemplateProject.Defines.Vision;
 using EQX.TemplateProject.Process;
 using EQX.TemplateProject.Recipe;
+using EQX.TemplateProject.Services;
 using EQX.UI.Controls;
 using EQX.Vision.Algorithms;
 using EQX.Vision.Algorithms.Helpers;
@@ -25,6 +27,7 @@ namespace EQX.TemplateProject.MVVM.ViewModels
         private readonly IConfiguration _configuration;
         private readonly ILightController _light;
         private readonly IVisionFlowRepository _visionFlowRepository;
+        private readonly CVisionAlignResults? _visionResults;
         private readonly Dictionary<IVisionFlow, BitmapSource?> _previews = new();
         private bool isActive;
         private string busyMessage = string.Empty;
@@ -75,7 +78,8 @@ namespace EQX.TemplateProject.MVVM.ViewModels
 
         public VisionViewModel(RecipeSelector recipeSelector, MachineStatus machineStatus,
             IConfiguration configuration, IVisionFlowRepository visionFlowRepository,
-            IVisionToolRepository visionToolRepository, ILightController lightController)
+            IVisionToolRepository visionToolRepository, ILightController lightController,
+            CVisionAlignResults? visionResults = null)
         {
             Name = "Vision";
             Log = LogManager.GetLogger(nameof(VisionViewModel));
@@ -85,6 +89,7 @@ namespace EQX.TemplateProject.MVVM.ViewModels
             _configuration = configuration;
             _visionFlowRepository = visionFlowRepository;
             _light = lightController;
+            _visionResults = visionResults;
             VisionTools = visionToolRepository.GetAll().ToList();
             if (VisionTools.Count == 0)
                 VisionTools.AddRange(new IVisionTool[]
@@ -242,11 +247,27 @@ namespace EQX.TemplateProject.MVVM.ViewModels
         private void FlowFinished(object sender, IObjectCollection outputs)
         {
             var flow = (IVisionFlow)sender;
-            var bitmap = CapturePreview(flow);
+            var bitmap = VisionInspection.CapturePreview(flow, outputs);
+            var offsets = VisionInspection.TryReadOffsets(outputs, Recipe.UnderVision_PixelSize);
             Application.Current.Dispatcher.BeginInvoke(() =>
             {
                 if (!isActive || !VisionFlows.Contains(flow)) return;
                 _previews[flow] = bitmap;
+                if (MachineStatus.IsStandByProcessMode && bitmap != null && _visionResults != null)
+                {
+                    var targetResult = string.Equals(flow.Name, "Picker 1", StringComparison.OrdinalIgnoreCase)
+                        ? _visionResults.VisionAlignResult1
+                        : string.Equals(flow.Name, "Picker 2", StringComparison.OrdinalIgnoreCase)
+                            ? _visionResults.VisionAlignResult2
+                            : null;
+                    if (targetResult != null)
+                    {
+                        if (offsets.HasOffsets)
+                            targetResult.UpdatePreview(bitmap, offsets.X, offsets.Y, offsets.T, offsets.Judge, targetResult.ImageName);
+                        else
+                            targetResult.UpdatePreview(bitmap, targetResult.X, targetResult.Y, targetResult.T, targetResult.Judge, targetResult.ImageName);
+                    }
+                }
                 if (flow != SelectedVisionFlow && MachineStatus.IsStandByProcessMode) return;
                 var error = flow.VisionTools.FirstOrDefault(t => !string.IsNullOrEmpty(t.ErrorMessage))?.ErrorMessage;
                 StatusMessage = !string.IsNullOrEmpty(error) ? $"{flow.Name} tool error: {error}"
@@ -263,18 +284,9 @@ namespace EQX.TemplateProject.MVVM.ViewModels
         private void RefreshPreview(IVisionFlow flow)
         {
             if (!_previews.TryGetValue(flow, out var bitmap) && flow.State != ERunState.Running)
-                _previews[flow] = bitmap = CapturePreview(flow);
+                _previews[flow] = bitmap = VisionInspection.CapturePreview(flow);
             PreviewImage = bitmap;
             StatusMessage = $"{flow.Name}: {flow.State}";
-        }
-        private static BitmapSource? CapturePreview(IVisionFlow flow)
-        {
-            var outputs = flow.Outputs.Keys;
-            var annotated = outputs?.FirstOrDefault(k => k.Key == "AnnotatedImage")?.Value as Mat
-                ?? outputs?.FirstOrDefault(k => k.Type == typeof(Mat))?.Value as Mat;
-            var gray = outputs?.FirstOrDefault(k => k.Type == typeof(Image8Grey))?.Value as Image8Grey;
-            return CreateBitmap(annotated is { IsDisposed: false } && !annotated.Empty() ? annotated
-                : gray is { IsDisposed: false, Width: > 0 } ? gray.ToMat() : null);
         }
 
         private void SetPreview(Mat? image)
@@ -293,29 +305,22 @@ namespace EQX.TemplateProject.MVVM.ViewModels
         public void LoadImageFromFile(string path)
         {
             if (!CanEdit) return;
-            using var image = Image8Grey.FromFile(path);
+            using var image = EQX.TemplateProject.Services.VisionImageFiles.Read(path);
             var grab = ConfigureGrab(useFolder: false);
-            grab.Parameters["ImagePath"] = Path.GetFullPath(path);
-            SetPreview(image.ToMat());
+            grab.Parameters["ImagePath"] = EQX.TemplateProject.Services.VisionImageFiles.PrepareFile(path);
+            SetPreview(image);
             SetStatus($"{SelectedVisionFlow.Name}: {Path.GetFileName(path)}. Select Run to execute the flow.");
         }
         public void LoadFolderFromPath(string folderPath)
         {
             if (!CanEdit) return;
-            string[] extensions = { ".bmp", ".jpg", ".jpeg", ".png", ".tif", ".tiff" };
-            var files = Directory.GetFiles(folderPath)
-                .Where(f => extensions.Contains(Path.GetExtension(f).ToLowerInvariant()))
-                .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
-                .ToArray();
-            if (files.Length == 0)
-                throw new InvalidOperationException("No image files found in the selected folder.");
-
-            using var image = Image8Grey.FromFile(files[0]);
+            var files = EQX.TemplateProject.Services.VisionImageFiles.GetImages(folderPath);
+            using var image = EQX.TemplateProject.Services.VisionImageFiles.Read(files[0]);
             var grab = ConfigureGrab(useFolder: true);
-            grab.Parameters["FolderPath"] = Path.GetFullPath(folderPath);
+            grab.Parameters["FolderPath"] = EQX.TemplateProject.Services.VisionImageFiles.PrepareFolder(folderPath, files);
             grab.Parameters["FolderIndex"] = 0;
 
-            SetPreview(image.ToMat());
+            SetPreview(image);
             SetStatus($"{SelectedVisionFlow.Name}: folder '{Path.GetFullPath(folderPath)}' ({files.Length} images). Ready for Run / Simulation DryRun.");
         }
         private GrabTool ConfigureGrab(bool useFolder)

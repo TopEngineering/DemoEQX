@@ -126,8 +126,9 @@
         </Grid.ColumnDefinitions>
         <Grid Grid.Column="0" Margin="5">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition />
-                <ColumnDefinition />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="1.25*" />
             </Grid.ColumnDefinitions>
             <Border Grid.Column="0" Margin="2" Background="White" Cursor="Arrow">
                 <Grid>
@@ -179,6 +180,246 @@
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                     </ItemsControl>
+                </Grid>
+            </Border>
+            <Border Grid.Column="2" Margin="2" Background="White" Cursor="Arrow">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="46" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Border Background="#1E3A5F" BorderThickness="0" Cursor="Arrow">
+                        <TextBlock Text="Vision Preview" FontSize="18" FontWeight="SemiBold" Foreground="White"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <Grid Grid.Row="1" Margin="4">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <!-- Head 1 Vision Preview -->
+                        <Border Grid.Row="0" Margin="2" Background="#17212B" BorderBrush="#334155" BorderThickness="1" CornerRadius="4" Cursor="Arrow" ClipToBounds="True">
+                            <Grid>
+                                <TextBlock Text="Head 1 - No preview image"
+                                           Foreground="#94A3B8"
+                                           FontSize="14"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding VisionResults.VisionAlignResult1.PreviewImage}" Value="{x:Null}">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+
+                                <Image Source="{Binding VisionResults.VisionAlignResult1.PreviewImage}"
+                                       Stretch="Uniform"
+                                       RenderOptions.BitmapScalingMode="HighQuality" />
+
+                                <Border HorizontalAlignment="Left"
+                                        VerticalAlignment="Top"
+                                        Margin="6"
+                                        Padding="8,3"
+                                        CornerRadius="4"
+                                        BorderThickness="0"
+                                        Background="#B30F172A"
+                                        Cursor="Arrow"
+                                        IsHitTestVisible="False">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="Head 1"
+                                                   Foreground="White"
+                                                   FontWeight="Bold"
+                                                   FontSize="12" />
+                                        <TextBlock Text="{Binding VisionResults.VisionAlignResult1.PreviewImageName}"
+                                                   Foreground="#CBD5E1"
+                                                   FontSize="11"
+                                                   Margin="8,0,0,0"
+                                                   MaxWidth="260"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Border>
+
+                                <Border HorizontalAlignment="Right"
+                                        VerticalAlignment="Top"
+                                        Margin="6"
+                                        Padding="10,3"
+                                        CornerRadius="4"
+                                        BorderThickness="0"
+                                        Cursor="Arrow"
+                                        IsHitTestVisible="False">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Setter Property="Background" Value="#EF4444" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding VisionResults.VisionAlignResult1.HasPreview}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding VisionResults.VisionAlignResult1.PreviewIsOK}" Value="True">
+                                                    <Setter Property="Background" Value="#22C55E" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <TextBlock Text="{Binding VisionResults.VisionAlignResult1.PreviewJudgeText}"
+                                               Foreground="White"
+                                               FontWeight="Bold"
+                                               FontSize="12" />
+                                </Border>
+
+                                <Border HorizontalAlignment="Left"
+                                        VerticalAlignment="Bottom"
+                                        Margin="6"
+                                        Padding="10,5"
+                                        CornerRadius="4"
+                                        BorderThickness="1"
+                                        BorderBrush="#66FFFFFF"
+                                        Background="#CC0F172A"
+                                        Cursor="Arrow"
+                                        IsHitTestVisible="False">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding VisionResults.VisionAlignResult1.HasPreview}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock FontFamily="Consolas" FontSize="14" FontWeight="Bold" Foreground="#38BDF8" Margin="0,0,12,0">
+                                            <Run Text="X: " Foreground="#CBD5E1" /><Run Text="{Binding VisionResults.VisionAlignResult1.PreviewXText, Mode=OneWay}" />
+                                        </TextBlock>
+                                        <TextBlock FontFamily="Consolas" FontSize="14" FontWeight="Bold" Foreground="#4ADE80" Margin="0,0,12,0">
+                                            <Run Text="Y: " Foreground="#CBD5E1" /><Run Text="{Binding VisionResults.VisionAlignResult1.PreviewYText, Mode=OneWay}" />
+                                        </TextBlock>
+                                        <TextBlock FontFamily="Consolas" FontSize="14" FontWeight="Bold" Foreground="#FACC15">
+                                            <Run Text="T: " Foreground="#CBD5E1" /><Run Text="{Binding VisionResults.VisionAlignResult1.PreviewTText, Mode=OneWay}" />
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </Border>
+
+                        <!-- Head 2 Vision Preview -->
+                        <Border Grid.Row="1" Margin="2" Background="#17212B" BorderBrush="#334155" BorderThickness="1" CornerRadius="4" Cursor="Arrow" ClipToBounds="True">
+                            <Grid>
+                                <TextBlock Text="Head 2 - No preview image"
+                                           Foreground="#94A3B8"
+                                           FontSize="14"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding VisionResults.VisionAlignResult2.PreviewImage}" Value="{x:Null}">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+
+                                <Image Source="{Binding VisionResults.VisionAlignResult2.PreviewImage}"
+                                       Stretch="Uniform"
+                                       RenderOptions.BitmapScalingMode="HighQuality" />
+
+                                <Border HorizontalAlignment="Left"
+                                        VerticalAlignment="Top"
+                                        Margin="6"
+                                        Padding="8,3"
+                                        CornerRadius="4"
+                                        BorderThickness="0"
+                                        Background="#B30F172A"
+                                        Cursor="Arrow"
+                                        IsHitTestVisible="False">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="Head 2"
+                                                   Foreground="White"
+                                                   FontWeight="Bold"
+                                                   FontSize="12" />
+                                        <TextBlock Text="{Binding VisionResults.VisionAlignResult2.PreviewImageName}"
+                                                   Foreground="#CBD5E1"
+                                                   FontSize="11"
+                                                   Margin="8,0,0,0"
+                                                   MaxWidth="260"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Border>
+
+                                <Border HorizontalAlignment="Right"
+                                        VerticalAlignment="Top"
+                                        Margin="6"
+                                        Padding="10,3"
+                                        CornerRadius="4"
+                                        BorderThickness="0"
+                                        Cursor="Arrow"
+                                        IsHitTestVisible="False">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Setter Property="Background" Value="#EF4444" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding VisionResults.VisionAlignResult2.HasPreview}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding VisionResults.VisionAlignResult2.PreviewIsOK}" Value="True">
+                                                    <Setter Property="Background" Value="#22C55E" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <TextBlock Text="{Binding VisionResults.VisionAlignResult2.PreviewJudgeText}"
+                                               Foreground="White"
+                                               FontWeight="Bold"
+                                               FontSize="12" />
+                                </Border>
+
+                                <Border HorizontalAlignment="Left"
+                                        VerticalAlignment="Bottom"
+                                        Margin="6"
+                                        Padding="10,5"
+                                        CornerRadius="4"
+                                        BorderThickness="1"
+                                        BorderBrush="#66FFFFFF"
+                                        Background="#CC0F172A"
+                                        Cursor="Arrow"
+                                        IsHitTestVisible="False">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding VisionResults.VisionAlignResult2.HasPreview}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock FontFamily="Consolas" FontSize="14" FontWeight="Bold" Foreground="#38BDF8" Margin="0,0,12,0">
+                                            <Run Text="X: " Foreground="#CBD5E1" /><Run Text="{Binding VisionResults.VisionAlignResult2.PreviewXText, Mode=OneWay}" />
+                                        </TextBlock>
+                                        <TextBlock FontFamily="Consolas" FontSize="14" FontWeight="Bold" Foreground="#4ADE80" Margin="0,0,12,0">
+                                            <Run Text="Y: " Foreground="#CBD5E1" /><Run Text="{Binding VisionResults.VisionAlignResult2.PreviewYText, Mode=OneWay}" />
+                                        </TextBlock>
+                                        <TextBlock FontFamily="Consolas" FontSize="14" FontWeight="Bold" Foreground="#FACC15">
+                                            <Run Text="T: " Foreground="#CBD5E1" /><Run Text="{Binding VisionResults.VisionAlignResult2.PreviewTText, Mode=OneWay}" />
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </Border>
+                    </Grid>
                 </Grid>
             </Border>
         </Grid>

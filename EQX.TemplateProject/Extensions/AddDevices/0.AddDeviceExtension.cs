@@ -13,6 +13,7 @@ namespace EQX.TemplateProject.Extensions
             hostBuilder.AddMotionDevices();
             hostBuilder.AddIODevices();
             hostBuilder.AddCylinderDevices();
+            hostBuilder.AddVisionDevices();
 
             return hostBuilder;
         }
