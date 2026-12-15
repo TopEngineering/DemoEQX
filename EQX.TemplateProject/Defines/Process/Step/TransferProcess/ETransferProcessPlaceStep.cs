@@ -27,7 +27,6 @@ namespace EQX.TemplateProject.Defines.Process.Step.TransferProcess
         Cylinders1_Up,
         Cylinders1_Up_Wait,
         TrayPlace1Done,
-        TrayPlace1Done_Wait,
 
         ZAxis_MovePlaceHead2Position,
         ZAxis_MovePlaceHead2Position_Wait,
@@ -41,7 +40,6 @@ namespace EQX.TemplateProject.Defines.Process.Step.TransferProcess
         Cylinders2_Up,
         Cylinders2_Up_Wait,
         TrayPlace2Done,
-        TrayPlace2Done_Wait,
 
         End,
     }

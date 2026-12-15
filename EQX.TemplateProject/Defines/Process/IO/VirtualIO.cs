@@ -59,8 +59,6 @@ namespace EQX.TemplateProject.Defines
             #region TransferProcess to TrayProcess
             _transferProcessInput[ETransferProcessInput.TRAY_PICK_CELL_READY].MapTo(_trayProcessOutput[ETrayProcessOutput.TRAY_PICK_CELL_READY]);
             _transferProcessInput[ETransferProcessInput.TRAY_PLACE_CELL_READY].MapTo(_trayProcessOutput[ETrayProcessOutput.TRAY_PLACE_CELL_READY]);
-            _transferProcessInput[ETransferProcessInput.TRAY_PICK_DONE].MapTo(_trayProcessOutput[ETrayProcessOutput.TRAY_PICK_DONE]);
-            _transferProcessInput[ETransferProcessInput.TRAY_PLACE_DONE].MapTo(_trayProcessOutput[ETrayProcessOutput.TRAY_PLACE_DONE]);
             #endregion
             #region TransferProcess to VisionProcess
             _transferProcessInput[ETransferProcessInput.VISION_INSPECT1_DONE].MapTo(_visionProcessOutput[EVisionProcessOutput.VISION_INSPECT1_DONE]);

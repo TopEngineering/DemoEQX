@@ -1,7 +1,9 @@
 using CommunityToolkit.Mvvm.Input;
 using EQX.Core.Common;
 using EQX.Core.LightController;
+using EQX.Core.Vision;
 using EQX.Core.Vision.Algorithms;
+using EQX.Core.Vision.Grabber;
 using EQX.TemplateProject.Defines.Vision;
 using EQX.TemplateProject.Process;
 using EQX.TemplateProject.Recipe;
@@ -9,6 +11,7 @@ using EQX.TemplateProject.Services;
 using EQX.UI.Controls;
 using EQX.Vision.Algorithms;
 using EQX.Vision.Algorithms.Helpers;
+using EQX.Vision.Grabber;
 using log4net;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Win32;
@@ -28,6 +31,7 @@ namespace EQX.TemplateProject.MVVM.ViewModels
         private readonly ILightController _light;
         private readonly IVisionFlowRepository _visionFlowRepository;
         private readonly CVisionAlignResults? _visionResults;
+        private readonly ICamera? _camera;
         private readonly Dictionary<IVisionFlow, BitmapSource?> _previews = new();
         private bool isActive;
         private string busyMessage = string.Empty;
@@ -79,7 +83,7 @@ namespace EQX.TemplateProject.MVVM.ViewModels
         public VisionViewModel(RecipeSelector recipeSelector, MachineStatus machineStatus,
             IConfiguration configuration, IVisionFlowRepository visionFlowRepository,
             IVisionToolRepository visionToolRepository, ILightController lightController,
-            CVisionAlignResults? visionResults = null)
+            CVisionAlignResults? visionResults = null, ICamera? camera = null)
         {
             Name = "Vision";
             Log = LogManager.GetLogger(nameof(VisionViewModel));
@@ -90,6 +94,7 @@ namespace EQX.TemplateProject.MVVM.ViewModels
             _visionFlowRepository = visionFlowRepository;
             _light = lightController;
             _visionResults = visionResults;
+            _camera = camera;
             VisionTools = visionToolRepository.GetAll().ToList();
             if (VisionTools.Count == 0)
                 VisionTools.AddRange(new IVisionTool[]
@@ -247,8 +252,40 @@ namespace EQX.TemplateProject.MVVM.ViewModels
         private void FlowFinished(object sender, IObjectCollection outputs)
         {
             var flow = (IVisionFlow)sender;
-            var bitmap = VisionInspection.CapturePreview(flow, outputs);
-            var offsets = VisionInspection.TryReadOffsets(outputs, Recipe.UnderVision_PixelSize);
+            var keys = outputs?.Keys ?? flow.Outputs?.Keys;
+            BitmapSource? bitmap = null;
+            if (keys?.FirstOrDefault(k => k.Key == "AnnotatedImage")?.Value is Mat annotated && !annotated.IsDisposed && !annotated.Empty())
+                bitmap = CreateBitmap(annotated);
+            else if (keys?.FirstOrDefault(k => k.Type == typeof(Mat))?.Value is Mat mat && !mat.IsDisposed && !mat.Empty())
+                bitmap = CreateBitmap(mat);
+            else if (keys?.FirstOrDefault(k => k.Type == typeof(Image8Grey))?.Value is Image8Grey gray && !gray.IsDisposed && gray.Width > 0)
+            {
+                using var grayMat = gray.ToMat();
+                bitmap = CreateBitmap(grayMat);
+            }
+
+            double scale = Recipe.UnderVision_PixelSize > 0 ? Recipe.UnderVision_PixelSize / 1000.0 : 1.0;
+            double offsetX = 0, offsetY = 0, offsetT = 0;
+            bool hasResult = false;
+            if (keys?.FirstOrDefault(k => k.Key == "OffsetX_px")?.Value is double ox && double.IsFinite(ox))
+            {
+                offsetX = ox * scale;
+                hasResult = true;
+            }
+            if (keys?.FirstOrDefault(k => k.Key == "OffsetY_px")?.Value is double oy && double.IsFinite(oy))
+            {
+                offsetY = oy * scale;
+                hasResult = true;
+            }
+            if (keys?.FirstOrDefault(k => k.Key == "Rotation_deg")?.Value is double rot && double.IsFinite(rot))
+            {
+                offsetT = rot;
+                hasResult = true;
+            }
+            var validKey = keys?.FirstOrDefault(k => k.Key == "IsValidResult");
+            if (validKey != null) hasResult = true;
+            EVisionJudge judge = validKey?.Value is true ? EVisionJudge.OK : EVisionJudge.NG;
+
             Application.Current.Dispatcher.BeginInvoke(() =>
             {
                 if (!isActive || !VisionFlows.Contains(flow)) return;
@@ -262,8 +299,8 @@ namespace EQX.TemplateProject.MVVM.ViewModels
                             : null;
                     if (targetResult != null)
                     {
-                        if (offsets.HasOffsets)
-                            targetResult.UpdatePreview(bitmap, offsets.X, offsets.Y, offsets.T, offsets.Judge, targetResult.ImageName);
+                        if (hasResult)
+                            targetResult.UpdatePreview(bitmap, offsetX, offsetY, offsetT, judge, targetResult.ImageName);
                         else
                             targetResult.UpdatePreview(bitmap, targetResult.X, targetResult.Y, targetResult.T, targetResult.Judge, targetResult.ImageName);
                     }
@@ -284,7 +321,19 @@ namespace EQX.TemplateProject.MVVM.ViewModels
         private void RefreshPreview(IVisionFlow flow)
         {
             if (!_previews.TryGetValue(flow, out var bitmap) && flow.State != ERunState.Running)
-                _previews[flow] = bitmap = VisionInspection.CapturePreview(flow);
+            {
+                var keys = flow.Outputs?.Keys;
+                if (keys?.FirstOrDefault(k => k.Key == "AnnotatedImage")?.Value is Mat annotated && !annotated.IsDisposed && !annotated.Empty())
+                    bitmap = CreateBitmap(annotated);
+                else if (keys?.FirstOrDefault(k => k.Type == typeof(Mat))?.Value is Mat mat && !mat.IsDisposed && !mat.Empty())
+                    bitmap = CreateBitmap(mat);
+                else if (keys?.FirstOrDefault(k => k.Type == typeof(Image8Grey))?.Value is Image8Grey gray && !gray.IsDisposed && gray.Width > 0)
+                {
+                    using var grayMat = gray.ToMat();
+                    bitmap = CreateBitmap(grayMat);
+                }
+                _previews[flow] = bitmap;
+            }
             PreviewImage = bitmap;
             StatusMessage = $"{flow.Name}: {flow.State}";
         }
@@ -308,6 +357,10 @@ namespace EQX.TemplateProject.MVVM.ViewModels
             using var image = EQX.TemplateProject.Services.VisionImageFiles.Read(path);
             var grab = ConfigureGrab(useFolder: false);
             grab.Parameters["ImagePath"] = EQX.TemplateProject.Services.VisionImageFiles.PrepareFile(path);
+            if (_camera is SimulationCamera simCamera)
+            {
+                simCamera.SimulationImageDirectory = EQX.TemplateProject.Services.VisionImageFiles.PrepareSimulationBmpFile(path);
+            }
             SetPreview(image);
             SetStatus($"{SelectedVisionFlow.Name}: {Path.GetFileName(path)}. Select Run to execute the flow.");
         }
@@ -319,6 +372,10 @@ namespace EQX.TemplateProject.MVVM.ViewModels
             var grab = ConfigureGrab(useFolder: true);
             grab.Parameters["FolderPath"] = EQX.TemplateProject.Services.VisionImageFiles.PrepareFolder(folderPath, files);
             grab.Parameters["FolderIndex"] = 0;
+            if (_camera is SimulationCamera simCamera)
+            {
+                simCamera.SimulationImageDirectory = EQX.TemplateProject.Services.VisionImageFiles.PrepareSimulationBmpFolder(folderPath, files);
+            }
 
             SetPreview(image);
             SetStatus($"{SelectedVisionFlow.Name}: folder '{Path.GetFullPath(folderPath)}' ({files.Length} images). Ready for Run / Simulation DryRun.");

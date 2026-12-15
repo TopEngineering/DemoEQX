@@ -27,7 +27,6 @@ namespace EQX.TemplateProject.Defines.Process.Step.TransferProcess
         Cylinders1_Up,
         Cylinders1_Up_Wait,
         TrayPick1Done,
-        TrayPick1Done_Wait,
 
         ZAxis_MovePickHead2Position,
         ZAxis_MovePickHead2Position_Wait,
@@ -41,7 +40,6 @@ namespace EQX.TemplateProject.Defines.Process.Step.TransferProcess
         Cylinders2_Up,
         Cylinders2_Up_Wait,
         TrayPick2Done,
-        TrayPick2Done_Wait,
 
         XAxis_MoveInspectVision1,
         XAxis_MoveInspectVision1_Wait,
@@ -56,6 +54,7 @@ namespace EQX.TemplateProject.Defines.Process.Step.TransferProcess
         ZAxis_MoveInspectVision2,
         ZAxis_MoveInspectVision2_Wait,
         IfSkipVision,
+        WaitVisionInspectDone,
         End,
     }
 }

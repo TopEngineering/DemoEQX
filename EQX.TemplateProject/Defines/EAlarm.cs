@@ -39,13 +39,13 @@
         Vacuum1_BlowTimeout,
         Vacuum2_BlowTimeout,
 
-        TransferCylinder1_ReadyTimeout,
-        TransferCylinder2_ReadyTimeout,
-        TransferZAxis_ReadyTimeout,
+        TransferCylinder1_Timeout,
+        TransferCylinder2_Timeout,
         TransferInputTrayTimeout,
         TransferOutputTrayTimeout,
         TransferXAxis_ReadyTimeout,
         TransferYAxis_ReadyTimeout,
+        TransferZAxis_ReadyTimeout,
         TransferNotOrigin,
 
         TrayRecipeInvalid = 200,

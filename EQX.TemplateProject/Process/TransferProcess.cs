@@ -1,19 +1,17 @@
-﻿using EQX.TemplateProject.MVVM.Models;
-using EQX.Core.InOut;
+﻿using EQX.Core.InOut;
 using EQX.Core.Motion;
 using EQX.Core.Sequence;
+using EQX.Core.Vision;
+using EQX.InOut.Virtual;
 using EQX.Process;
 using EQX.TemplateProject.Defines;
-using EQX.TemplateProject.Defines.Devices;
-using EQX.TemplateProject.Defines.Process.Step.TransferProcess;
-using EQX.TemplateProject.Recipe;
 using EQX.TemplateProject.Defines.Cylinder;
-using EQX.Core.Vision;
-using EQX.TemplateProject.Defines.Vision;
-using System.Diagnostics.Eventing.Reader;
-using EQX.TemplateProject.Defines.Process.Step.VisionProcess;
-using EQX.Core.Units;
+using EQX.TemplateProject.Defines.Devices;
 using EQX.TemplateProject.Defines.Devices.Tray;
+using EQX.TemplateProject.Defines.Process.Step.TransferProcess;
+using EQX.TemplateProject.Defines.Vision;
+using EQX.TemplateProject.MVVM.Models;
+using EQX.TemplateProject.Recipe;
 
 namespace EQX.TemplateProject.Process
 {
@@ -27,8 +25,6 @@ namespace EQX.TemplateProject.Process
         private readonly CVisionAlignResults _visionAlignResults;
         private double _placeX;
         private double _placeY;
-        VisionAlignResult visionResult;
-        private ECylinder CurrentCylinder = ECylinder.PickHead1;
         private bool _resumePlace;
         private bool _pickHead1Done;
         private bool _pickHead2Done;
@@ -40,6 +36,25 @@ namespace EQX.TemplateProject.Process
         private IMotion ZAxis => _devices.Motions.TransferZAxis;
         private ICylinder Cylinder1 => _devices.Cylinders.TransferCylinder1;
         private ICylinder Cylinder2 => _devices.Cylinders.TransferCylinder2;
+        #endregion
+
+        #region IO
+        private bool In_InputTrayDetect => _devices.Inputs.InputTrayDetect.Value;
+        private bool In_OutputTrayDetect => _devices.Inputs.OutputTrayDetect.Value;
+        private bool In_Vacuum1On => _devices.Inputs.Vacuum1On.Value;
+        private bool In_Vacuum1Blow => _devices.Inputs.Vacuum1Blow.Value;
+        private bool In_Vacuum2On => _devices.Inputs.Vacuum2On.Value;
+        private bool In_Vacuum2Blow => _devices.Inputs.Vacuum2Blow.Value;
+
+        private bool IsVacuum1On => In_Vacuum1On && !In_Vacuum1Blow;
+        private bool IsVacuum1Blow => In_Vacuum1Blow && !In_Vacuum1On;
+        private bool IsVacuum2On => In_Vacuum2On && !In_Vacuum2Blow;
+        private bool IsVacuum2Blow => In_Vacuum2Blow && !In_Vacuum2On;
+
+        private IDOutput Out_Vacuum1On => _devices.Outputs.Vacuum1On;
+        private IDOutput Out_Vacuum1Blow => _devices.Outputs.Vacuum1Blow;
+        private IDOutput Out_Vacuum2On => _devices.Outputs.Vacuum2On;
+        private IDOutput Out_Vacuum2Blow => _devices.Outputs.Vacuum2Blow;
         #endregion
 
         #region Flags
@@ -73,14 +88,6 @@ namespace EQX.TemplateProject.Process
         {
             get => VirtualInput[(int)ETransferProcessInput.TRAY_PLACE_CELL_READY];
         }
-        private bool FlagTrayPickDone
-        {
-            get => VirtualInput[(int)ETransferProcessInput.TRAY_PICK_DONE];
-        }
-        private bool FlagTrayPlaceDone
-        {
-            get => VirtualInput[(int)ETransferProcessInput.TRAY_PLACE_DONE];
-        }
         private bool FlagRequestVisionInspect1
         {
             set { VirtualOutput[(int)ETransferProcessOutput.TRANSFER_REQ_INSPECT1] = value; }
@@ -97,6 +104,7 @@ namespace EQX.TemplateProject.Process
         {
             get { return VirtualInput[(int)ETransferProcessInput.VISION_INSPECT2_DONE]; }
         }
+        private bool FlagVisionInspectDone => _recipeList.CommonRecipe.SkipCylinder2 ? FlagVisionInspect1Done : FlagVisionInspect2Done;
         #endregion
 
         #region Constructor
@@ -121,17 +129,14 @@ namespace EQX.TemplateProject.Process
             switch ((ETransferProcessOriginStep)Step.OriginStep)
             {
                 case ETransferProcessOriginStep.Start:
-                    FlagTransferRequestPickCell = false;
-                    FlagTransferRequestPlaceCell = false;
-                    FlagTransferPickDone = false;
-                    FlagTransferPlaceDone = false;
+                    ClearFlags();
                     Log.Debug("Origin Start");
                     Step.OriginStep++;
                     break;
                 case ETransferProcessOriginStep.XAxis_Origin:
-                    Log.Debug("X Axis Origin");
                     XAxis.SearchOrigin();
                     Wait((int)(_recipeList.CommonRecipe.MotionOriginTimeout * 1000), () => XAxis.Status.IsHomeDone);
+                    Log.Debug("X Axis Origin");
                     Step.OriginStep++;
                     break;
                 case ETransferProcessOriginStep.XAxis_Origin_Wait:
@@ -144,9 +149,9 @@ namespace EQX.TemplateProject.Process
                     Step.OriginStep++;
                     break;
                 case ETransferProcessOriginStep.YAxis_Origin:
-                    Log.Debug("Y Axis Origin");
                     YAxis.SearchOrigin();
                     Wait((int)(_recipeList.CommonRecipe.MotionOriginTimeout * 1000), () => YAxis.Status.IsHomeDone);
+                    Log.Debug("Y Axis Origin");
                     Step.OriginStep++;
                     break;
                 case ETransferProcessOriginStep.YAxis_Origin_Wait:
@@ -159,9 +164,9 @@ namespace EQX.TemplateProject.Process
                     Step.OriginStep++;
                     break;
                 case ETransferProcessOriginStep.ZAxis_Origin:
-                    Log.Debug("Z Axis Origin");
                     ZAxis.SearchOrigin();
                     Wait((int)(_recipeList.CommonRecipe.MotionOriginTimeout * 1000), () => ZAxis.Status.IsHomeDone);
+                    Log.Debug("Z Axis Origin");
                     Step.OriginStep++;
                     break;
                 case ETransferProcessOriginStep.ZAxis_Origin_Wait:
@@ -174,12 +179,34 @@ namespace EQX.TemplateProject.Process
                     Step.OriginStep++;
                     break;
                 case ETransferProcessOriginStep.End:
-                    Log.Debug("Origin End");
                     ProcessStatus = EProcessStatus.OriginDone;
+                    Log.Debug("Origin End");
                     Step.OriginStep++;
                     break;
                 default:
                     Wait(20);
+                    break;
+            }
+            return true;
+        }
+
+        public override bool ProcessToRun()
+        {
+            switch ((ETransferProcessToRunStep)Step.ToRunStep)
+            {
+                case ETransferProcessToRunStep.Start:
+                    Log.Debug("To Run Start");
+                    Step.ToRunStep++;
+                    break;
+                case ETransferProcessToRunStep.Clear_Flags:
+                    ClearFlags();
+                    Log.Debug("Clear Flags");
+                    Step.ToRunStep++;
+                    break;
+                case ETransferProcessToRunStep.End:
+                    Log.Debug("To Run End");
+                    Step.ToRunStep++;
+                    ProcessStatus = EProcessStatus.ToRunDone;
                     break;
             }
             return true;
@@ -201,205 +228,194 @@ namespace EQX.TemplateProject.Process
                 case ESequence.Pick:
                     Sequence_Pick();
                     break;
-                case ESequence.Inspect:
-                    switch (Step.RunStep)
-                    {
-                        case 0:
-                            if ((!_recipeList.CommonRecipe.SkipCylinder1 && !FlagVisionInspect1Done) || (!_recipeList.CommonRecipe.SkipCylinder2 && !FlagVisionInspect2Done))
-                            {
-                                Wait(50);
-                                break;
-                            }
-                            FlagRequestVisionInspect1 = false;
-                            FlagRequestVisionInspect2 = false;
-                            Log.Debug("Vision completed");
-                            Step.RunStep++;
-                            break;
-                        case 1:
-                            if (FlagVisionInspect1Done || FlagVisionInspect2Done)
-                            {
-                                Wait(50);
-                                break;
-                            }
-                            Log.Debug("Start Place");
-                            Sequence = ESequence.Place;
-                            Step.RunStep = (int)ETransferProcessPlaceStep.Start;
-                            break;
-                    }
-                    break;
                 case ESequence.Place:
                     Sequence_Place();
+                    break;
+                default:
+                    Sequence = ESequence.Stop;
                     break;
             }
             return true;
         }
         #endregion
 
-        #region Sequences
-        private void Sequence_AutoRun()
+        #region Private Methods
+        private void ClearFlags()
         {
-            switch ((ETransferProcessAutoRunStep)Step.RunStep)
+            if (_virtualIO?.TransferProcessOutput is MappableOutputDevice<ETransferProcessOutput> output)
             {
-                case ETransferProcessAutoRunStep.Start:
-                    Log.Debug("AutoRun Start");
-                    Step.RunStep++;
-                    break;
-                case ETransferProcessAutoRunStep.WaitInputTray:
-                    Log.Debug("AutoRun Wait Input Tray");
-#if SIMULATION
-                    Wait(200);
-#else
-                    Wait((int)(_recipeList.CommonRecipe.MaterialInputTimeout * 1000),
-                        () => _devices.Inputs.InputTrayDetect.Value);
-#endif
-                    Step.RunStep++;
-                    break;
-                case ETransferProcessAutoRunStep.WaitInputTray_Wait:
-#if !SIMULATION
-                    if (WaitTimeOutOccurred)
-                    { RaiseAlarm(EAlarm.TransferInputTrayTimeout); return; }
-#endif
-                    Step.RunStep++;
-                    break;
-                case ETransferProcessAutoRunStep.WaitOutputTray:
-                    Log.Debug("AutoRun Wait Output Tray");
-#if SIMULATION
-                    Wait(200);
-#else
-                    Wait((int)(_recipeList.CommonRecipe.MaterialInputTimeout * 1000),
-                        () => _devices.Inputs.OutputTrayDetect.Value);
-#endif
-                    Step.RunStep++;
-                    break;
-                case ETransferProcessAutoRunStep.WaitOutputTray_Wait:
-#if !SIMULATION
-                    if (WaitTimeOutOccurred)
-                    { RaiseAlarm(EAlarm.TransferOutputTrayTimeout); return; }
-                    if (!_devices.Inputs.InputTrayDetect.Value)
-                    {
-                        Step.RunStep = (int)ETransferProcessAutoRunStep.WaitInputTray;
-                        break;
-                    }
-#endif
-                    Step.RunStep++;
-                    break;
-                case ETransferProcessAutoRunStep.End:
-                    Sequence = _resumePlace ? ESequence.Place : ESequence.Pick;
-                    Log.Debug($"AutoRun: {Sequence}");
-                    break;
+                output.ClearOutputs();
             }
         }
 
+        private void ClearPickPlaceFlags()
+        {
+            _resumePlace = false;
+            _pickHead1Done = false;
+            _pickHead2Done = false;
+            _placeHead1Done = false;
+            _placeHead2Done = false;
+        }
+
+        private void Cylinder1UpDown(bool UpDown)
+        {
+            if (UpDown == true) 
+            {
+                Cylinder1.Forward();
+            }
+            else
+            {
+                Cylinder1.Backward();
+            }
+        }
+
+        private void Cylinder2UpDown(bool UpDown)
+        {
+            if (UpDown == true)
+            {
+                Cylinder2.Forward();
+            }
+            else
+            {
+                Cylinder2.Backward();
+            }
+        }
+
+        private void Vacuum1OnOff(bool OnOff)
+        {
+            if (OnOff)
+            {
+                Out_Vacuum1Blow.Value = false;
+                Out_Vacuum1On.Value = true;
+            }
+            else
+            {
+                Out_Vacuum1On.Value = false;
+                Out_Vacuum1Blow.Value = true;
+            }
+        }
+
+        private void Vacuum2OnOff(bool OnOff)
+        {
+            if (OnOff)
+            {
+                Out_Vacuum2Blow.Value = false;
+                Out_Vacuum2On.Value = true;
+            }
+            else
+            {
+                Out_Vacuum2On.Value = false;
+                Out_Vacuum2Blow.Value = true;
+            }
+        }
+
+        private void UpdatePlacePosition(VisionAlignResult result)
+        {
+            _placeX = _recipeList.TransferRecipe.XAxisPlacePosition;
+            _placeY = _recipeList.TransferRecipe.YAxisPlacePosition;
+            if (!_recipeList.CommonRecipe.SkipVisionCheck && result.Judge == EVisionJudge.OK)
+            {
+                _placeX += result.X;
+                _placeY += result.Y;
+            }
+        }
+        #endregion
+
+        #region Sequences
         private void Sequence_Ready()
         {
             switch ((ETransferProcessReadyStep)Step.RunStep)
             {
                 case ETransferProcessReadyStep.Start:
-                    FlagTransferRequestPickCell = false;
-                    FlagTransferRequestPlaceCell = false;
-                    FlagTransferPickDone = false;
-                    FlagTransferPlaceDone = false;
+                    ClearFlags();
                     Log.Debug("Ready Start");
                     Step.RunStep++;
                     break;
                 case ETransferProcessReadyStep.CheckOriginDone:
-                    Log.Debug("Ready Check Origin Done");
                     if (!XAxis.Status.IsHomeDone || !YAxis.Status.IsHomeDone || !ZAxis.Status.IsHomeDone)
                     {
                         RaiseAlarm(EAlarm.TransferNotOrigin);
                         return;
                     }
+                    Log.Debug("Ready Check Origin Done");
                     Step.RunStep++;
                     break;
                 case ETransferProcessReadyStep.Cylinder1_Up:
-                    Log.Debug("Ready Cylinder 1 Up");
-                    Cylinder1.Forward();
-#if SIMULATION
-                    Wait(200);
-#else
+                    Cylinder1UpDown(true);
                     Wait((int)(_recipeList.CommonRecipe.CylinderMoveTimeout * 1000), () => Cylinder1.IsForward);
-#endif
+                    Log.Debug("Cylinder 1 Up Ready");
                     Step.RunStep++;
                     break;
                 case ETransferProcessReadyStep.Cylinder1_Up_Wait:
-#if !SIMULATION
                     if (WaitTimeOutOccurred)
-                    { RaiseAlarm(EAlarm.TransferCylinder1_ReadyTimeout); return; }
-#endif
+                    {
+                        RaiseAlarm(EAlarm.TransferCylinder1_Timeout);
+                        return;
+                    }
+                    Log.Debug("Cylinder 1 Up Ready Done");
                     Step.RunStep++;
                     break;
                 case ETransferProcessReadyStep.Cylinder2_Up:
-                    Log.Debug("Ready Cylinder 2 Up");
-                    Cylinder2.Forward();
-#if SIMULATION
-                    Wait(200);
-#else
+                    Cylinder2UpDown(true);
                     Wait((int)(_recipeList.CommonRecipe.CylinderMoveTimeout * 1000), () => Cylinder2.IsForward);
-#endif
+                    Log.Debug("Cylinder 2 Up Ready Done");
                     Step.RunStep++;
                     break;
                 case ETransferProcessReadyStep.Cylinder2_Up_Wait:
-#if !SIMULATION
                     if (WaitTimeOutOccurred)
-                    { RaiseAlarm(EAlarm.TransferCylinder2_ReadyTimeout); return; }
-#endif
+                    {
+                        RaiseAlarm(EAlarm.TransferCylinder2_Timeout);
+                        return;
+                    }
+                    Log.Debug("Cylinder Up Ready Done");
                     Step.RunStep++;
                     break;
                 case ETransferProcessReadyStep.XAxis_MoveReadyPosition:
-                    Log.Debug("Ready X Axis Move Ready Position");
-                    if (!XAxis.MoveAbs(_recipeList.TransferRecipe.XAxisReadyPosition))
-                    { RaiseAlarm(EAlarm.TransferXAxis_PickTimeout); return; }
-#if SIMULATION
-                    Wait(200);
-#else
+                    XAxis.MoveAbs(_recipeList.TransferRecipe.XAxisReadyPosition);
                     Wait((int)(_recipeList.CommonRecipe.MotionMoveTimeOut * 1000),
                         () => XAxis.IsOnPosition(_recipeList.TransferRecipe.XAxisReadyPosition));
-#endif
+                    Log.Debug("Ready X Axis Move Ready Position");
                     Step.RunStep++;
                     break;
                 case ETransferProcessReadyStep.XAxis_MoveReadyPosition_Wait:
-#if !SIMULATION
                     if (WaitTimeOutOccurred)
-                    { RaiseAlarm(EAlarm.TransferXAxis_ReadyTimeout); return; }
-#endif
+                    {
+                        RaiseAlarm(EAlarm.TransferXAxis_ReadyTimeout);
+                        return;
+                    }
+                    Log.Debug("X Axis Move Ready Position Done");
                     Step.RunStep++;
                     break;
                 case ETransferProcessReadyStep.YAxis_MoveReadyPosition:
-                    Log.Debug("Ready Y Axis Move Ready Position");
-                    if (!YAxis.MoveAbs(_recipeList.TransferRecipe.YAxisReadyPosition))
-                    { RaiseAlarm(EAlarm.TransferYAxis_ReadyTimeout); return; }
-#if SIMULATION
-                    Wait(200);
-#else
+                    YAxis.MoveAbs(_recipeList.TransferRecipe.YAxisReadyPosition);
                     Wait((int)(_recipeList.CommonRecipe.MotionMoveTimeOut * 1000),
                         () => YAxis.IsOnPosition(_recipeList.TransferRecipe.YAxisReadyPosition));
-#endif
+                    Log.Debug("Ready Y Axis Move Ready Position");
                     Step.RunStep++;
                     break;
                 case ETransferProcessReadyStep.YAxis_MoveReadyPosition_Wait:
-#if !SIMULATION
                     if (WaitTimeOutOccurred)
-                    { RaiseAlarm(EAlarm.TransferYAxis_ReadyTimeout); return; }
-#endif
+                    {
+                        RaiseAlarm(EAlarm.TransferYAxis_ReadyTimeout);
+                        return;
+                    }
+                    Log.Debug("Y Axis Move Ready Position Done");
                     Step.RunStep++;
                     break;
                 case ETransferProcessReadyStep.ZAxis_MoveReadyPosition:
-                    Log.Debug("Ready Z Axis Move Ready Position");
-                    if (!ZAxis.MoveAbs(_recipeList.TransferRecipe.ZAxisReadyPosition))
-                    { RaiseAlarm(EAlarm.TransferZAxis_ReadyTimeout); return; }
-#if SIMULATION
-                    Wait(200);
-#else
+                    ZAxis.MoveAbs(_recipeList.TransferRecipe.ZAxisReadyPosition);
                     Wait((int)(_recipeList.CommonRecipe.MotionMoveTimeOut * 1000),
                         () => ZAxis.IsOnPosition(_recipeList.TransferRecipe.ZAxisReadyPosition));
-#endif
+                    Log.Debug("Ready Z Axis Move Ready Position");
                     Step.RunStep++;
                     break;
                 case ETransferProcessReadyStep.ZAxis_MoveReadyPosition_Wait:
-#if !SIMULATION
                     if (WaitTimeOutOccurred)
-                    { RaiseAlarm(EAlarm.TransferZAxis_ReadyTimeout); return; }
-#endif
+                    {
+                        RaiseAlarm(EAlarm.TransferZAxis_ReadyTimeout);
+                        return;
+                    }
+                    Log.Debug("Z Axis Move Ready Position Done");
                     Step.RunStep++;
                     break;
                 case ETransferProcessReadyStep.End:
@@ -409,358 +425,271 @@ namespace EQX.TemplateProject.Process
             }
         }
 
+        private void Sequence_AutoRun()
+        {
+            switch ((ETransferProcessAutoRunStep)Step.RunStep)
+            {
+                case ETransferProcessAutoRunStep.Start:
+                    Log.Debug("AutoRun Start");
+                    Step.RunStep++;
+                    break;
+                case ETransferProcessAutoRunStep.WaitTray:
+                    Wait((int)(_recipeList.CommonRecipe.MaterialInputTimeout * 1000),
+                        () => In_InputTrayDetect && In_OutputTrayDetect);
+                    Step.RunStep++;
+                    break;
+                case ETransferProcessAutoRunStep.WaitTray_Done:
+                    if (WaitTimeOutOccurred)
+                    {
+                        RaiseAlarm(!In_InputTrayDetect
+                            ? EAlarm.TransferInputTrayTimeout
+                            : EAlarm.TransferOutputTrayTimeout);
+                        break;
+                    }
+                    Step.RunStep++;
+                    break;
+                case ETransferProcessAutoRunStep.End:
+                    Sequence = _resumePlace ? ESequence.Place : ESequence.Pick;
+                    Log.Debug($"AutoRun: {Sequence}");
+                    break;
+            }
+        }
+
         private void Sequence_Pick()
         {
             switch ((ETransferProcessPickStep)Step.RunStep)
             {
                 case ETransferProcessPickStep.Start:
-                    if (!(_pickHead1Done || _recipeList.CommonRecipe.SkipCylinder1)|| !(_pickHead2Done || _recipeList.CommonRecipe.SkipCylinder2))
-                    {
-                        if (!_trayData.InputTray.Cells.Any(cell => cell.Status == ETrayStatus.Ready || cell.Status == ETrayStatus.Working))
-                        {
-                            RaiseAlarm(EAlarm.TrayInputEmpty);
-                            return;
-                        }
-                    }
                     Log.Debug("Pick Start");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.XAxis_MovePickPosition:
-                    Log.Debug("X Axis Move to Pick Position");
                     XAxis.MoveAbs(_recipeList.TransferRecipe.XAxisPickPosition);
-#if SIMULATION
-                    Wait(100);
-#else
                     Wait((int)(_recipeList.CommonRecipe.MotionMoveTimeOut * 1000),
                         () => XAxis.IsOnPosition(_recipeList.TransferRecipe.XAxisPickPosition));
-#endif
+                    Log.Debug("X Axis Move to Pick Position");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.XAxis_MovePickPosition_Wait:
-#if !SIMULATION
                     if (WaitTimeOutOccurred)
                     {
                         RaiseAlarm(EAlarm.TransferXAxis_PickTimeout);
                         return;
                     }
-#endif
                     Log.Debug("X Axis Move Pick Position Done");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.YAxis_MovePickPosition:
-                    Log.Debug("Y Axis Move to Pick Position");
                     YAxis.MoveAbs(_recipeList.TransferRecipe.YAxisPickPosition);
-#if SIMULATION
-                    Wait(100);
-#else
                     Wait((int)(_recipeList.CommonRecipe.MotionMoveTimeOut * 1000),
                         () => YAxis.IsOnPosition(_recipeList.TransferRecipe.YAxisPickPosition));
-#endif
+                    Log.Debug("Y Axis Move to Pick Position");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.YAxis_MovePickPosition_Wait:
-#if !SIMULATION
                     if (WaitTimeOutOccurred)
                     {
                         RaiseAlarm(EAlarm.TransferYAxis_PickTimeout);
                         return;
                     }
-#endif
                     Log.Debug("Y Axis Move Pick Position Done");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.ZAxis_MovePickPosition:
-                    Log.Debug("Z Axis Move to Pick Position");
-                    ZAxis.MoveAbs(_recipeList.TransferRecipe.ZAxisPickPosition);
-#if SIMULATION
-                    Wait(100);
-#else
-                    Wait((int)(_recipeList.CommonRecipe.MotionMoveTimeOut * 1000),
-                        () => ZAxis.IsOnPosition(_recipeList.TransferRecipe.ZAxisPickPosition));
-#endif
-                    Step.RunStep++;
-                    break;
-                case ETransferProcessPickStep.ZAxis_MovePickPosition_Wait:
-#if !SIMULATION
-                    if (WaitTimeOutOccurred)
-                    {
-                        RaiseAlarm(EAlarm.TransferZAxis_PickTimeout);
-                        return;
-                    }
-#endif
-                    Log.Debug("Z Axis Move Pick Position Done");
-                    Step.RunStep++;
-                    break;
-                case ETransferProcessPickStep.TrayPick1Request:
                     if (_recipeList.CommonRecipe.SkipCylinder1 || _pickHead1Done)
                     {
                         Step.RunStep = (int)ETransferProcessPickStep.ZAxis_MovePickHead2Position;
                         break;
                     }
+                    ZAxis.MoveAbs(_recipeList.TransferRecipe.ZAxisPickPosition);
+                    Wait((int)(_recipeList.CommonRecipe.MotionMoveTimeOut * 1000),
+                        () => ZAxis.IsOnPosition(_recipeList.TransferRecipe.ZAxisPickPosition));
+                    Log.Debug("Z Axis Move to Pick Position");
+                    Step.RunStep++;
+                    break;
+                case ETransferProcessPickStep.ZAxis_MovePickPosition_Wait:
+                    if (WaitTimeOutOccurred)
+                    {
+                        RaiseAlarm(EAlarm.TransferZAxis_PickTimeout);
+                        return;
+                    }
+                    Log.Debug("Z Axis Move Pick Position Done");
+                    Step.RunStep++;
+                    break;
+                case ETransferProcessPickStep.TrayPick1Request:
                     FlagTransferRequestPickCell = true;
-                    Wait((int)(_recipeList.CommonRecipe.ProcessHandshakeTimeout * 1000),
-                        () => FlagTrayPickCellReady);
+                    Log.Debug("Tray Pick 1 Request");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.TrayPick1Request_Wait:
-                    if (WaitTimeOutOccurred)
+                    if (!FlagTrayPickCellReady)
                     {
-                        RaiseAlarm(EAlarm.TrayPickTimeout);
-                        return;
+                        Wait(20);
+                        break;
                     }
+                    Log.Debug("Tray Pick 1 Done");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.Cylinders1_Down:
-                    Cylinder1.Backward();
+                    Cylinder1UpDown(false);
+                    Wait((int)(_recipeList.CommonRecipe.CylinderMoveTimeout * 1000), () => Cylinder1.IsBackward);
                     Log.Debug("Cylinder1 Down");
-                    Wait(100);
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.Cylinders1_Down_Wait:
-                    if (_recipeList.CommonRecipe.SkipCylinder1)
-                    {
-                        Step.RunStep++;
-                        break;
-                    }
-#if !SIMULATION
                     if (WaitTimeOutOccurred)
                     {
                         RaiseAlarm(EAlarm.TransferCylinder_Pick1Timeout);
                         return;
                     }
-#endif
                     Log.Debug("Cylinder1 Down Done");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.Vacuum1_On:
-                    _devices.Outputs.Vacuum1Blow.Value = false;
-                    _devices.Outputs.Vacuum1On.Value = true;
+                    Vacuum1OnOff(true);
+                    Wait((int)(_recipeList.CommonRecipe.CylinderMoveTimeout * 1000), () => IsVacuum1On);
                     Log.Debug("Vacuum1 On");
-                    Wait(100);
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.Vacuum1_On_Wait:
-#if !SIMULATION
                     if (WaitTimeOutOccurred)
                     {
                         RaiseAlarm(EAlarm.Vacuum1_OnTimeout);
                         return;
                     }
-#endif
                     Log.Debug("Vacuum1 On Done");
-                    Wait(100);
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.Cylinders1_Up:
-                    Cylinder1.Forward();
-#if !SIMULATION
-                    Wait((int)(_recipeList.CommonRecipe.CylinderMoveTimeout * 1000),
-                        () => Cylinder1.IsForward);
-#endif
+                    Cylinder1UpDown(true);
+                    Wait((int)(_recipeList.CommonRecipe.CylinderMoveTimeout * 1000), () => Cylinder1.IsForward);
                     Log.Debug("Cylinder1 Up");
-                    Wait(100);
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.Cylinders1_Up_Wait:
-#if !SIMULATION
                     if (WaitTimeOutOccurred)
                     {
                         RaiseAlarm(EAlarm.TransferCylinder_Pick1Timeout);
                         return;
                     }
-#endif
                     Log.Debug("Cylinder1 Up Done");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.TrayPick1Done:
+                    FlagTransferRequestPickCell = false;
                     FlagTransferPickDone = true;
-                    Wait((int)(_recipeList.CommonRecipe.ProcessHandshakeTimeout * 1000),
-                        () => FlagTrayPickDone);
-                    Step.RunStep++;
-                    break;
-                case ETransferProcessPickStep.TrayPick1Done_Wait:
-                    if (WaitTimeOutOccurred)
+                    if (FlagTrayPickCellReady)
                     {
-                        RaiseAlarm(EAlarm.TrayPickTimeout);
-                        return;
-                    }
-                    if (FlagTransferRequestPickCell)
-                    {
-                        _pickHead1Done = true;
-                        FlagTransferRequestPickCell = false;
-                        Wait((int)(_recipeList.CommonRecipe.ProcessHandshakeTimeout * 1000),
-                            () => !FlagTrayPickCellReady && !FlagTrayPickDone);
+                        Wait(20);
                         break;
                     }
+                    _pickHead1Done = true;
                     FlagTransferPickDone = false;
-                    Log.Debug("Tray Pick Head 1 handshake completed");
+                    Log.Debug("Tray Pick Head 1 completed");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.ZAxis_MovePickHead2Position:
                 {
-                    if (_recipeList.CommonRecipe.SkipCylinder2)
+                    if (_recipeList.CommonRecipe.SkipCylinder2 || _pickHead2Done)
                     {
                         Step.RunStep = (int)ETransferProcessPickStep.XAxis_MoveInspectVision1;
                         break;
                     }
                     double targetZ = _recipeList.TransferRecipe.ZAxisPickPosition + _recipeList.TransferRecipe.Picker2OffsetPick;
                     ZAxis.MoveAbs(targetZ);
-#if !SIMULATION
                     Wait((int)(_recipeList.CommonRecipe.MotionMoveTimeOut * 1000),
                         () => ZAxis.IsOnPosition(targetZ));
-#endif
-                    Log.Debug($"Z Axis Move Pick Head 2 Position");
+                    Log.Debug("Z Axis Move Pick Head 2 Position");
                     Step.RunStep++;
                     break;
                 }
                 case ETransferProcessPickStep.ZAxis_MovePickHead2Position_Wait:
-#if !SIMULATION
                     if (WaitTimeOutOccurred)
                     {
                         RaiseAlarm(EAlarm.TransferZAxis_PickTimeout);
                         return;
                     }
-#endif
                     Log.Debug("Z Axis Move Pick Head 2 Position Done");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.TrayPick2Request:
-                    if (_pickHead2Done || _recipeList.CommonRecipe.SkipCylinder2)
-                    {
-                        Step.RunStep = (int)ETransferProcessPickStep.XAxis_MoveInspectVision1;
-                        break;
-                    }
                     FlagTransferRequestPickCell = true;
-                    Wait((int)(_recipeList.CommonRecipe.ProcessHandshakeTimeout * 1000),
-                        () => FlagTrayPickCellReady);
+                    Log.Debug("Tray Pick 2 Request");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.TrayPick2Request_Wait:
-                    if (WaitTimeOutOccurred)
+                    if (!FlagTrayPickCellReady)
                     {
-                        RaiseAlarm(EAlarm.TrayPickTimeout);
-                        return;
+                        Wait(20);
+                        break;
                     }
+                    Log.Debug("Tray Pick 2 Request Done");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.Cylinders2_Down:
-                    if (_recipeList.CommonRecipe.SkipCylinder2)
-                    {
-                        Step.RunStep++;
-                        break;
-                    }
-                    Cylinder2.Backward();
-                    Wait(100);
+                    Cylinder2UpDown(false);
+                    Wait((int)(_recipeList.CommonRecipe.CylinderMoveTimeout * 1000), () => Cylinder2.IsBackward);
                     Log.Debug("Cylinder2 Down");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.Cylinders2_Down_Wait:
-                    if (_recipeList.CommonRecipe.SkipCylinder2)
-                    {
-                        Step.RunStep++;
-                        break;
-                    }
-#if !SIMULATION
-                    if (WaitTimeOutOccurred) 
+                    if (WaitTimeOutOccurred)
                     {
                         RaiseAlarm(EAlarm.TransferCylinder_Pick2Timeout);
                         return;
                     }
-#endif
                     Log.Debug("Cylinder2 Down Done");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.Vacuum2_On:
-                    if (_recipeList.CommonRecipe.SkipCylinder2)
-                    {
-                        Step.RunStep++;
-                        break;
-                    }
-                    Log.Debug("Vaccum 2 On");
-                    _devices.Outputs.Vacuum2On.Value = false;
-                    _devices.Outputs.Vacuum2On.Value = true;
-                    Wait(100);
+                    Vacuum2OnOff(true);
+                    Wait((int)(_recipeList.CommonRecipe.CylinderMoveTimeout * 1000), () => IsVacuum2On);
+                    Log.Debug("Vacuum 2 On");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.Vacuum2_On_Wait:
-                    if (_recipeList.CommonRecipe.SkipCylinder2)
-                    {
-                        Step.RunStep++;
-                        break;
-                    }
-#if !SIMULATION
                     if (WaitTimeOutOccurred)
-                    { 
+                    {
                         RaiseAlarm((int)EAlarm.Vacuum2_OnTimeout);
                         return;
                     }
-#endif
-                    Log.Debug("Vaccum 2 On Done");
-                    Wait(100);
+                    Log.Debug("Vacuum 2 On Done");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.Cylinders2_Up:
-                    if (_recipeList.CommonRecipe.SkipCylinder2)
-                    {
-                        Step.RunStep++;
-                        break;
-                    }
-                    Cylinder2.Forward();
-                    Wait(100);
+                    Cylinder2UpDown(true);
+                    Wait((int)(_recipeList.CommonRecipe.CylinderMoveTimeout * 1000), () => Cylinder2.IsForward);
                     Log.Debug("Cylinder2 Up");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.Cylinders2_Up_Wait:
-                    if (_recipeList.CommonRecipe.SkipCylinder2)
-                    {
-                        Step.RunStep++;
-                        break;
-                    }
-#if !SIMULATION
                     if (WaitTimeOutOccurred)
                     {
                         RaiseAlarm(EAlarm.TransferCylinder_Pick2Timeout);
                         return;
                     }
-#endif
                     Log.Debug("Cylinder2 Up Done");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.TrayPick2Done:
-                    if (_recipeList.CommonRecipe.SkipCylinder2)
-                    {
-                        Step.RunStep = (int)ETransferProcessPickStep.XAxis_MoveInspectVision1;
-                        break;
-                    }
+                    FlagTransferRequestPickCell = false;
                     FlagTransferPickDone = true;
-                    Wait((int)(_recipeList.CommonRecipe.ProcessHandshakeTimeout * 1000),
-                        () => FlagTrayPickDone);
-                    Step.RunStep++;
-                    break;
-                case ETransferProcessPickStep.TrayPick2Done_Wait:
-                    if (WaitTimeOutOccurred)
+                    if (FlagTrayPickCellReady)
                     {
-                        RaiseAlarm(EAlarm.TrayPickTimeout);
-                        return;
-                    }
-                    if (FlagTransferRequestPickCell)
-                    {
-                        _pickHead2Done = true;
-                        FlagTransferRequestPickCell = false;
-                        Wait((int)(_recipeList.CommonRecipe.ProcessHandshakeTimeout * 1000),
-                            () => !FlagTrayPickCellReady && !FlagTrayPickDone);
+                        Wait(20);
                         break;
                     }
+                    _pickHead2Done = true;
                     FlagTransferPickDone = false;
-                    Log.Debug("Tray Pick Head 2 handshake completed");
+                    Log.Debug("Tray Pick Head 2 completed");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.XAxis_MoveInspectVision1:
-                    if(_recipeList.CommonRecipe.SkipCylinder1)
+                    if (_recipeList.CommonRecipe.SkipCylinder1)
                     {
                         Step.RunStep = (int)ETransferProcessPickStep.XAxis_MoveInspectVision2;
                         break;
-                    }    
+                    }
                     XAxis.MoveAbs(_recipeList.TransferRecipe.XAxisInspectPosition1);
                     Wait((int)(_recipeList.CommonRecipe.MotionMoveTimeOut * 1000),
                         () => XAxis.IsOnPosition(_recipeList.TransferRecipe.XAxisInspectPosition1));
@@ -768,49 +697,43 @@ namespace EQX.TemplateProject.Process
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.XAxis_MoveInspectVision1_Wait:
-#if !SIMULATION
-                    if(WaitTimeOutOccurred)
+                    if (WaitTimeOutOccurred)
                     {
                         RaiseAlarm(EAlarm.XAxis_MoveInspectPosition_TimeOut);
                         break;
                     }
-#endif
                     Log.Debug("X Axis Move Inspect Position 1 Done");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.YAxis_MoveInspectVision1:
-                    Log.Debug("Y Axis Move To Inspect Vision");
                     YAxis.MoveAbs(_recipeList.TransferRecipe.YAxisInspectionPosition1);
                     Wait((int)(_recipeList.CommonRecipe.MotionMoveTimeOut * 1000),
                         () => YAxis.IsOnPosition(_recipeList.TransferRecipe.YAxisInspectionPosition1));
+                    Log.Debug("Y Axis Move To Inspect Vision");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.YAxis_MoveInspectVision1_Wait:
-#if !SIMULATION
-                    if(WaitTimeOutOccurred)
+                    if (WaitTimeOutOccurred)
                     {
                         RaiseAlarm(EAlarm.YAxis_MoveInspectPosition_TimeOut);
                         break;
                     }
-#endif
                     Log.Debug("Y Axis Move Inspect Position 1 Done");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.ZAxis_MoveInspectVision1:
-                    Log.Debug("Z Axis Move Inspect Position 1");
                     ZAxis.MoveAbs(_recipeList.TransferRecipe.ZAxisInspectionPosition1);
                     Wait((int)(_recipeList.CommonRecipe.MotionMoveTimeOut * 1000),
                         () => ZAxis.IsOnPosition(_recipeList.TransferRecipe.ZAxisInspectionPosition1));
+                    Log.Debug("Z Axis Move Inspect Position 1");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.ZAxis_MoveInspectVision1_Wait:
-#if !SIMULATION
-                    if(WaitTimeOutOccurred)
+                    if (WaitTimeOutOccurred)
                     {
                         RaiseAlarm(EAlarm.ZAxis_MoveInspectPosition_TimeOut);
                         break;
                     }
-#endif
                     Log.Debug("Z Axis Move Inspect Position 1 Done");
                     Step.RunStep++;
                     break;
@@ -827,64 +750,67 @@ namespace EQX.TemplateProject.Process
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.XAxis_MoveInspectVision2_Wait:
-#if !SIMULATION
                     if (WaitTimeOutOccurred)
                     {
                         RaiseAlarm(EAlarm.XAxis_MoveInspectPosition_TimeOut);
                         break;
                     }
-#endif
                     Log.Debug("X Axis Move Inspect Position 2 Done");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.YAxis_MoveInspectVision2:
-                    Log.Debug("Y Axis Move To Inspect Vision 2");
                     YAxis.MoveAbs(_recipeList.TransferRecipe.YAxisInspectionPosition2);
                     Wait((int)(_recipeList.CommonRecipe.MotionMoveTimeOut * 1000),
                         () => YAxis.IsOnPosition(_recipeList.TransferRecipe.YAxisInspectionPosition2));
+                    Log.Debug("Y Axis Move To Inspect Vision 2");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.YAxis_MoveInspectVision2_Wait:
-#if !SIMULATION
                     if (WaitTimeOutOccurred)
                     {
                         RaiseAlarm(EAlarm.YAxis_MoveInspectPosition_TimeOut);
                         break;
                     }
-#endif
                     Log.Debug("Y Axis Move Inspect Position 2 Done");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.ZAxis_MoveInspectVision2:
-                    Log.Debug("Z Axis Move Inspect Position");
                     ZAxis.MoveAbs(_recipeList.TransferRecipe.ZAxisInspectionPosition2);
                     Wait((int)(_recipeList.CommonRecipe.MotionMoveTimeOut * 1000),
                         () => ZAxis.IsOnPosition(_recipeList.TransferRecipe.ZAxisInspectionPosition2));
+                    Log.Debug("Z Axis Move Inspect Position");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.ZAxis_MoveInspectVision2_Wait:
-#if !SIMULATION
                     if (WaitTimeOutOccurred)
                     {
                         RaiseAlarm(EAlarm.ZAxis_MoveInspectPosition_TimeOut);
                         break;
                     }
-#endif
                     Log.Debug("Z Axis Move Inspect Position 2 Done");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.IfSkipVision:
-                    if (!_recipeList.CommonRecipe.SkipVisionCheck && (!_recipeList.CommonRecipe.SkipCylinder1|| !_recipeList.CommonRecipe.SkipCylinder2))
+                    if (_recipeList.CommonRecipe.SkipVisionCheck || (_recipeList.CommonRecipe.SkipCylinder1 && _recipeList.CommonRecipe.SkipCylinder2))
                     {
-                        FlagRequestVisionInspect1 = !_recipeList.CommonRecipe.SkipCylinder1;
-                        FlagRequestVisionInspect2 = !_recipeList.CommonRecipe.SkipCylinder2;
-                        Log.Debug("Vision Check");
-                        Sequence = ESequence.Inspect;
-                        Step.RunStep = 0;
+                        Step.RunStep = (int)ETransferProcessPickStep.End;
                         break;
                     }
-                    Log.Debug("Skip Vision");
-                    Step.RunStep = (int)ETransferProcessPickStep.End;
+                    FlagRequestVisionInspect1 = !_recipeList.CommonRecipe.SkipCylinder1;
+                    FlagRequestVisionInspect2 = !_recipeList.CommonRecipe.SkipCylinder2;
+                    Log.Debug("Vision Check");
+                    Step.RunStep++;
+                    break;
+                case ETransferProcessPickStep.WaitVisionInspectDone:
+                    if (!FlagVisionInspectDone)
+                    {
+                        Wait(50);
+                        break;
+                    }
+                    FlagRequestVisionInspect1 = false;
+                    FlagRequestVisionInspect2 = false;
+                    Log.Debug("Vision completed");
+                    Step.RunStep++;
                     break;
                 case ETransferProcessPickStep.End:
                     Log.Debug("Pick End");
@@ -899,252 +825,144 @@ namespace EQX.TemplateProject.Process
             {
                 case ETransferProcessPlaceStep.Start:
                     _resumePlace = true;
-                    if (!(_placeHead1Done || _recipeList.CommonRecipe.SkipCylinder1)|| !(_placeHead2Done || _recipeList.CommonRecipe.SkipCylinder2))
-                    {
-                        if (!_trayData.OutputTray.Cells.Any(cell => cell.Status == ETrayStatus.Ready || cell.Status == ETrayStatus.Working))
-                        {
-                            RaiseAlarm(EAlarm.TrayOutputFull);
-                            return;
-                        }
-                    }
-                    _placeX = _recipeList.TransferRecipe.XAxisPlacePosition;
-                    _placeY = _recipeList.TransferRecipe.YAxisPlacePosition;
-
-                    if (!_recipeList.CommonRecipe.SkipVisionCheck)
-                    {
-                        visionResult = null;
-
-                        if (CurrentCylinder == ECylinder.PickHead1)
-                        {
-                            visionResult = _visionAlignResults.VisionAlignResult1;
-                        }
-                        else if (CurrentCylinder == ECylinder.PickHead2)
-                        {
-                            visionResult = _visionAlignResults.VisionAlignResult2;
-                        }
-                        if (CurrentCylinder == ECylinder.PickHead1 && visionResult.Judge == EVisionJudge.OK)
-                        {
-                            Step.RunStep++;
-                            break;
-                        }
-                        else if (CurrentCylinder == ECylinder.PickHead2 && visionResult.Judge == EVisionJudge.OK)
-                        {
-                            Step.RunStep++;
-                            break;
-                        }
-                        else if ((CurrentCylinder == ECylinder.PickHead1 && visionResult.Judge == EVisionJudge.NG)|| (CurrentCylinder == ECylinder.PickHead2 && visionResult.Judge == EVisionJudge.NG))
-                        {
-                            _placeX += visionResult.X;
-                            _placeY += visionResult.Y;
-                            XAxis.MoveAbs(_placeX);
-                            YAxis.MoveAbs(_placeY);
-                        }
-                    }
-                    Log.Debug("Place Start");
+                    UpdatePlacePosition(_recipeList.CommonRecipe.SkipCylinder1
+                        ? _visionAlignResults.VisionAlignResult2
+                        : _visionAlignResults.VisionAlignResult1);
+                    Log.Debug($"Place Start (X={_placeX:F3}, Y={_placeY:F3})");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPlaceStep.XAxis_MovePlacePosition:
-                    Log.Debug("X Axis Move to Place Position");
-                    XAxis.MoveAbs(_recipeList.TransferRecipe.XAxisPlacePosition);
-#if SIMULATION
-                    Wait(100);
-#else
+                    XAxis.MoveAbs(_placeX);
                     Wait((int)(_recipeList.CommonRecipe.MotionMoveTimeOut * 1000),
-                        () => XAxis.IsOnPosition(_recipeList.TransferRecipe.XAxisPlacePosition));
-#endif
+                        () => XAxis.IsOnPosition(_placeX));
+                    Log.Debug("X Axis Move to Place Position");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPlaceStep.XAxis_MovePlacePosition_Wait:
-#if !SIMULATION
                     if (WaitTimeOutOccurred)
                     {
                         RaiseAlarm(EAlarm.TransferXAxis_PlaceTimeout);
                         return;
                     }
-#endif
                     Log.Debug("X Axis Move Place Position Done");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPlaceStep.YAxis_MovePlacePosition:
-                    Log.Debug("Y Axis Move to Place Position");
-                    YAxis.MoveAbs(_recipeList.TransferRecipe.YAxisPlacePosition);
-#if SIMULATION
-                    Wait(100);
-#else
+                    YAxis.MoveAbs(_placeY);
                     Wait((int)(_recipeList.CommonRecipe.MotionMoveTimeOut * 1000),
-                        () => YAxis.IsOnPosition(_recipeList.TransferRecipe.YAxisPlacePosition));
-#endif
+                        () => YAxis.IsOnPosition(_placeY));
+                    Log.Debug("Y Axis Move to Place Position");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPlaceStep.YAxis_MovePlacePosition_Wait:
-#if !SIMULATION
                     if (WaitTimeOutOccurred)
                     {
                         RaiseAlarm(EAlarm.TransferYAxis_PlaceTimeout);
                         return;
                     }
-#endif
                     Log.Debug("Y Axis Move Place Position Done");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPlaceStep.ZAxis_MovePlacePosition:
-                    Log.Debug("Z Axis Move to Place Position");
                     ZAxis.MoveAbs(_recipeList.TransferRecipe.ZAxisPlacePosition);
-#if SIMULATION
-                    Wait(100);
-#else
                     Wait((int)(_recipeList.CommonRecipe.MotionMoveTimeOut * 1000),
                         () => ZAxis.IsOnPosition(_recipeList.TransferRecipe.ZAxisPlacePosition));
-#endif
+                    Log.Debug("Z Axis Move to Place Position");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPlaceStep.ZAxis_MovePlacePosition_Wait:
-#if !SIMULATION
                     if (WaitTimeOutOccurred)
                     {
                         RaiseAlarm(EAlarm.TransferZAxis_PlaceTimeout);
                         return;
                     }
-#endif
                     Log.Debug("Z Axis Move Place Position Done");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPlaceStep.TrayPlace1Request:
-                    if (_placeHead1Done || _recipeList.CommonRecipe.SkipCylinder1)
+                    if (_placeHead1Done)
                     {
                         Step.RunStep = (int)ETransferProcessPlaceStep.ZAxis_MovePlaceHead2Position;
                         break;
                     }
                     FlagTransferRequestPlaceCell = true;
-                    Wait((int)(_recipeList.CommonRecipe.ProcessHandshakeTimeout * 1000),
-                        () => FlagTrayPlaceCellReady);
                     Step.RunStep++;
                     break;
                 case ETransferProcessPlaceStep.TrayPlace1Request_Wait:
-                    if (WaitTimeOutOccurred)
+                    if (!FlagTrayPlaceCellReady)
                     {
-                        RaiseAlarm(EAlarm.TrayPlaceTimeout);
-                        return;
+                        Wait(20);
+                        break;
                     }
                     Step.RunStep++;
                     break;
                 case ETransferProcessPlaceStep.Cylinders1_Down:
                     if (_recipeList.CommonRecipe.SkipCylinder1)
                     {
-                        Step.RunStep++;
+                        Step.RunStep = (int)ETransferProcessPlaceStep.ZAxis_MovePlaceHead2Position;
                         break;
                     }
-                    Cylinder1.Backward();
-                    Wait(100);
+                    Cylinder1UpDown(false);
+                    Wait((int)(_recipeList.CommonRecipe.CylinderMoveTimeout * 1000), () => Cylinder1.IsBackward);
                     Log.Debug("Cylinder 1 Down");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPlaceStep.Cylinders1_Down_Wait:
-                    if (_recipeList.CommonRecipe.SkipCylinder1)
-                    {
-                        Step.RunStep++;
-                        break;
-                    }
-#if !SIMULATION
                     if (WaitTimeOutOccurred)
                     {
                         RaiseAlarm(EAlarm.TransferCylinder_Place1Timeout);
                         return;
                     }
-#endif
                     Log.Debug("Cylinder 1 Down Done");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPlaceStep.Vacuum1_Blow:
-                    if (_recipeList.CommonRecipe.SkipCylinder1)
-                    {
-                        Step.RunStep++;
-                        break;
-                    }
-                    Log.Debug("Vaccum 1 Blow On");
-                    _devices.Outputs.Vacuum1On.Value = false;
-                    _devices.Outputs.Vacuum1Blow.Value = true;
-                    Wait(100);
+                    Vacuum1OnOff(false);
+                    Wait((int)(_recipeList.CommonRecipe.CylinderMoveTimeout * 1000), () => IsVacuum1Blow);
+                    Log.Debug("Vacuum 1 Blow On");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPlaceStep.Vacuum1_Blow_Wait:
-                    if (_recipeList.CommonRecipe.SkipCylinder1)
-                    {
-                        Step.RunStep++;
-                        break;
-                    }
-#if !SIMULATION
                     if (WaitTimeOutOccurred)
                     {
                         RaiseAlarm(EAlarm.Vacuum1_BlowTimeout);
                         return;
                     }
-#endif
-                    Log.Debug("Vaccum Blow On Done");
-                    Wait(100);
-                    _devices.Outputs.Vacuum1Blow.Value = false;
+                    Log.Debug("Vacuum Blow On Done");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPlaceStep.Cylinders1_Up:
-                    if (_recipeList.CommonRecipe.SkipCylinder1)
-                    {
-                        Step.RunStep++;
-                        break;
-                    }
-                    Cylinder1.Forward();
-                    Wait(100);
+                    Cylinder1UpDown(true);
+                    Wait((int)(_recipeList.CommonRecipe.CylinderMoveTimeout * 1000), () => Cylinder1.IsForward);
                     Log.Debug("Cylinder 1 Up");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPlaceStep.Cylinders1_Up_Wait:
-                    if (_recipeList.CommonRecipe.SkipCylinder1)
-                    {
-                        Step.RunStep++;
-                        break;
-                    }
-#if !SIMULATION
                     if (WaitTimeOutOccurred)
                     {
                         RaiseAlarm(EAlarm.TransferCylinder_Place1Timeout);
                         return;
                     }
-#endif
+                    Out_Vacuum1Blow.Value = false;
                     Log.Debug("Cylinder 1 Up Done");
-                    _devices.Outputs.Vacuum1Blow.Value = false;
                     Step.RunStep++;
                     break;
                 case ETransferProcessPlaceStep.TrayPlace1Done:
-                    if (_recipeList.CommonRecipe.SkipCylinder1)
-                    {
-                        Step.RunStep = (int)ETransferProcessPlaceStep.ZAxis_MovePlaceHead2Position;
-                        break;
-                    }
+                    FlagTransferRequestPlaceCell = false;
                     FlagTransferPlaceDone = true;
-                    Wait((int)(_recipeList.CommonRecipe.ProcessHandshakeTimeout * 1000),
-                        () => FlagTrayPlaceDone);
-                    Step.RunStep++;
-                    break;
-                case ETransferProcessPlaceStep.TrayPlace1Done_Wait:
-                    if (WaitTimeOutOccurred)
+                    if (FlagTrayPlaceCellReady)
                     {
-                        RaiseAlarm(EAlarm.TrayPlaceTimeout);
-                        return;
-                    }
-                    if (FlagTransferRequestPlaceCell)
-                    {
-                        _placeHead1Done = true;
-                        FlagTransferRequestPlaceCell = false;
-                        Wait((int)(_recipeList.CommonRecipe.ProcessHandshakeTimeout * 1000),
-                            () => !FlagTrayPlaceCellReady && !FlagTrayPlaceDone);
+                        Wait(20);
                         break;
                     }
+                    _placeHead1Done = true;
                     FlagTransferPlaceDone = false;
-                    Log.Debug("Tray Place Head 2 handshake completed");
+                    Log.Debug("Tray Place Head 1 completed");
                     Step.RunStep++;
                     break;
-
                 case ETransferProcessPlaceStep.ZAxis_MovePlaceHead2Position:
-                    if(_recipeList.CommonRecipe.SkipCylinder2)
+                {
+                    if (_recipeList.CommonRecipe.SkipCylinder2)
                     {
                         Step.RunStep = (int)ETransferProcessPlaceStep.End;
                         break;
@@ -1155,24 +973,18 @@ namespace EQX.TemplateProject.Process
                         RaiseAlarm(EAlarm.TransferZAxis_PlaceTimeout);
                         return;
                     }
-#if SIMULATION
-                    Wait(100);
-#else
                     Wait((int)(_recipeList.CommonRecipe.MotionMoveTimeOut * 1000),
                         () => ZAxis.IsOnPosition(targetz));
-#endif
                     Log.Debug($"Z Axis Move Place Head 2 Position: Target={targetz}, Actual={ZAxis.Status.ActualPosition}");
                     Step.RunStep++;
                     break;
+                }
                 case ETransferProcessPlaceStep.ZAxis_MovePlaceHead2Position_Wait:
-#if !SIMULATION
-                    if(WaitTimeOutOccurred)
+                    if (WaitTimeOutOccurred)
                     {
-                        Log.Error($"Z Place Head 2 timeout: Target={_recipeList.TransferRecipe.ZAxisPlacePosition + _recipeList.TransferRecipe.Picker2OffsetPlace}, Actual={ZAxis.Status.ActualPosition}, Moving={ZAxis.Status.IsMotioning}");
                         RaiseAlarm(EAlarm.TransferZAxis_PlaceTimeout);
                         return;
                     }
-#endif
                     Log.Debug("Z Axis Move Place Head2 Position Done");
                     Step.RunStep++;
                     break;
@@ -1182,149 +994,82 @@ namespace EQX.TemplateProject.Process
                         Step.RunStep = (int)ETransferProcessPlaceStep.End;
                         break;
                     }
-                    if (_recipeList.CommonRecipe.SkipCylinder2)
-                    {
-                        Step.RunStep = (int)ETransferProcessPlaceStep.Cylinders2_Down;
-                        break;
-                    }
                     FlagTransferRequestPlaceCell = true;
-                    Wait((int)(_recipeList.CommonRecipe.ProcessHandshakeTimeout * 1000),
-                        () => FlagTrayPlaceCellReady);
                     Step.RunStep++;
                     break;
                 case ETransferProcessPlaceStep.TrayPlace2Request_Wait:
-                    if (WaitTimeOutOccurred)
+                    if (!FlagTrayPlaceCellReady)
                     {
-                        RaiseAlarm(EAlarm.TrayPlaceTimeout);
-                        return;
+                        Wait(20);
+                        break;
                     }
                     Step.RunStep++;
                     break;
                 case ETransferProcessPlaceStep.Cylinders2_Down:
-                    if (_recipeList.CommonRecipe.SkipCylinder2)
-                    {
-                        Step.RunStep++;
-                        break;
-                    }
-                    Cylinder2.Backward();
-                    Wait(100);
+                    Cylinder2UpDown(false);
+                    Wait((int)(_recipeList.CommonRecipe.CylinderMoveTimeout * 1000), () => Cylinder2.IsBackward);
                     Log.Debug("Cylinder 2 Down");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPlaceStep.Cylinders2_Down_Wait:
-                    if (_recipeList.CommonRecipe.SkipCylinder2)
-                    {
-                        Step.RunStep++;
-                        break;
-                    }
-#if !SIMULATION
- 
-                    if(WaitTimeOutOccurred)
+                    if (WaitTimeOutOccurred)
                     {
                         RaiseAlarm(EAlarm.TransferCylinder_Place2Timeout);
                         return;
                     }
-#endif
                     Log.Debug("Cylinder 2 Down Done");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPlaceStep.Vacuum2_Blow:
-                    if (_recipeList.CommonRecipe.SkipCylinder2)
-                    {
-                        Step.RunStep++;
-                        break;
-                    }
-                    Log.Debug("Vaccum 2 Blow");
-                    _devices.Outputs.Vacuum2On.Value = false;
-                    _devices.Outputs.Vacuum2Blow.Value = true;
-                    Wait(100);
+                    Vacuum2OnOff(false);
+                    Wait((int)(_recipeList.CommonRecipe.CylinderMoveTimeout * 1000), () => IsVacuum2Blow);
+                    Log.Debug("Vacuum 2 Blow");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPlaceStep.Vacuum2_Blow_Wait:
-                    if (_recipeList.CommonRecipe.SkipCylinder2)
+                    if (WaitTimeOutOccurred)
                     {
-                        Step.RunStep++;
-                        break;
-                    }
-#if !SIMULATION
-                    if(WaitTimeOutOccurred)
-                    { 
                         RaiseAlarm(EAlarm.Vacuum2_BlowTimeout);
                         return;
                     }
-#endif
-                    Log.Debug("Vaccum 2 Blow Done");
-                    Wait(100);
-                    _devices.Outputs.Vacuum2Blow.Value = false;
+                    Log.Debug("Vacuum 2 Blow Done");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPlaceStep.Cylinders2_Up:
-                    if (_recipeList.CommonRecipe.SkipCylinder2)
-                    {
-                        Step.RunStep++;
-                        break;
-                    }
-                    Cylinder2.Forward();
-                    Wait(100);
+                    Cylinder2UpDown(true);
+                    Wait((int)(_recipeList.CommonRecipe.CylinderMoveTimeout * 1000), () => Cylinder2.IsForward);
                     Log.Debug("Cylinder 2 Up");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPlaceStep.Cylinders2_Up_Wait:
-                    if (_recipeList.CommonRecipe.SkipCylinder2)
-                    {
-                        Step.RunStep++;
-                        break;
-                    }
-#if !SIMULATION
                     if (WaitTimeOutOccurred)
                     {
                         RaiseAlarm(EAlarm.Vacuum2_BlowTimeout);
                         return;
                     }
-#endif
                     Log.Debug("Cylinder 2 Up Done");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPlaceStep.TrayPlace2Done:
-                    if (_recipeList.CommonRecipe.SkipCylinder2)
-                    {
-                        Step.RunStep = (int)ETransferProcessPlaceStep.End;
-                        break;
-                    }
+                    FlagTransferRequestPlaceCell = false;
                     FlagTransferPlaceDone = true;
-                    Wait((int)(_recipeList.CommonRecipe.ProcessHandshakeTimeout * 1000),
-                        () => FlagTrayPlaceDone);
-                    Step.RunStep++;
-                    break;
-                case ETransferProcessPlaceStep.TrayPlace2Done_Wait:
-                    if (WaitTimeOutOccurred)
+                    if (FlagTrayPlaceCellReady)
                     {
-                        RaiseAlarm(EAlarm.TrayPlaceTimeout);
-                        return;
-                    }
-                    if (FlagTransferRequestPlaceCell)
-                    {
-                        _placeHead2Done = true;
-                        FlagTransferRequestPlaceCell = false;
-                        Wait((int)(_recipeList.CommonRecipe.ProcessHandshakeTimeout * 1000),
-                            () => !FlagTrayPlaceCellReady && !FlagTrayPlaceDone);
+                        Wait(20);
                         break;
                     }
+                    _placeHead2Done = true;
                     FlagTransferPlaceDone = false;
-                    Log.Debug("Tray Place Head 2 handshake completed");
+                    Log.Debug("Tray Place Head 2 completed");
                     Step.RunStep++;
                     break;
                 case ETransferProcessPlaceStep.End:
-                    _resumePlace = false;
-                    _pickHead1Done = false;
-                    _pickHead2Done = false;
-                    _placeHead1Done = false;
-                    _placeHead2Done = false;
+                    ClearPickPlaceFlags();
                     Log.Debug("Place End");
                     Sequence = ESequence.AutoRun;
                     break;
             }
         }
-#endregion
+        #endregion
     }
 }

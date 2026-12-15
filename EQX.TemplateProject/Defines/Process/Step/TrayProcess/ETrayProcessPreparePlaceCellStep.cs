@@ -4,7 +4,6 @@ namespace EQX.TemplateProject.Defines.Process.Step.TrayProcess
     {
         Start,
         WaitTransferDone,
-        ClearFlag,
         End,
     }
 }

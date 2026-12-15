@@ -68,6 +68,55 @@ namespace EQX.TemplateProject.Services
                 grab.Parameters["ImagePath"] = PrepareFile(Convert.ToString(grab.Parameters["ImagePath"]) ?? "");
         }
 
+        public static string PrepareSimulationBmpFolder(string folder, string[]? files = null)
+        {
+            folder = Path.GetFullPath(folder);
+            files ??= GetImages(folder);
+            string target = CacheFolder("SimBmp:" + folder);
+            var retained = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < files.Length; i++)
+            {
+                string dst = Path.Combine(target, $"frame_{i:D8}.bmp");
+                retained.Add(dst);
+                if (!File.Exists(dst) || File.GetLastWriteTimeUtc(dst) < File.GetLastWriteTimeUtc(files[i]))
+                {
+                    WriteGrayscaleBmp(files[i], dst);
+                }
+            }
+            foreach (string existing in Directory.EnumerateFiles(target, "frame_*.bmp"))
+                if (!retained.Contains(existing)) File.Delete(existing);
+            return target;
+        }
+
+        public static string PrepareSimulationBmpFile(string path)
+        {
+            path = Path.GetFullPath(path);
+            if (!File.Exists(path)) throw new FileNotFoundException("Image file does not exist.", path);
+            string target = CacheFolder("SimBmpFile:" + path);
+            string dst = Path.Combine(target, "image.bmp");
+            if (!File.Exists(dst) || File.GetLastWriteTimeUtc(dst) < File.GetLastWriteTimeUtc(path))
+            {
+                WriteGrayscaleBmp(path, dst);
+            }
+            return target;
+        }
+
+        private static void WriteGrayscaleBmp(string sourcePath, string destinationPath)
+        {
+            using var gray = Read(sourcePath);
+            int alignedWidth = (gray.Width / 4) * 4;
+            if (alignedWidth <= 0) return;
+            if (alignedWidth == gray.Width)
+            {
+                Cv2.ImWrite(destinationPath, gray);
+            }
+            else
+            {
+                using var aligned = new Mat(gray, new Rect(0, 0, alignedWidth, gray.Height));
+                Cv2.ImWrite(destinationPath, aligned);
+            }
+        }
+
         private static string CacheFolder(string source)
         {
             string key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(source)));

@@ -1,31 +1,32 @@
 ﻿using EQX.Core.InOut;
-using EQX.Core.Units;
-using EQX.TemplateProject.MVVM.Models;
-using EQX.TemplateProject.Defines.Devices.Tray;
 using EQX.Core.Sequence;
+using EQX.Core.Units;
 using EQX.InOut.Virtual;
 using EQX.Process;
 using EQX.TemplateProject.Defines;
 using EQX.TemplateProject.Defines.Devices;
+using EQX.TemplateProject.Defines.Devices.Tray;
 using EQX.TemplateProject.Defines.Process.Step.TrayProcess;
+using EQX.TemplateProject.MVVM.Models;
 using EQX.TemplateProject.Recipe;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace EQX.TemplateProject.Process
 {
     public class TrayProcess : ProcessBase<ESequence>
     {
-        #region private
+        #region Privates
         private readonly Devices _devices;
         private readonly VirtualIO _virtualIO;
         private readonly RecipeList _recipeList;
         private readonly TrayData _trayData;
         private ITrayCell<ETrayStatus>? _trayStatus;
         #endregion
+
+        #region IO
+        private bool InputTrayDetect => _devices.Inputs.InputTrayDetect.Value;
+        private bool OutputTrayDetect => _devices.Inputs.OutputTrayDetect.Value;
+        #endregion
+
         #region Flags
         private IDInputDevice VirtualInput => _virtualIO.TrayProcessInput;
         private IDOutputDevice VirtualOutput => _virtualIO.TrayProcessOutput;
@@ -36,14 +37,6 @@ namespace EQX.TemplateProject.Process
         private bool FlagTrayPlaceCellReady
         {
             set { VirtualOutput[(int)ETrayProcessOutput.TRAY_PLACE_CELL_READY] = value; }
-        }
-        private bool FlagTrayPickDone
-        {
-            set { VirtualOutput[(int)ETrayProcessOutput.TRAY_PICK_DONE] = value; }
-        }
-        private bool FlagTrayPlaceDone
-        {
-            set { VirtualOutput[(int)ETrayProcessOutput.TRAY_PLACE_DONE] = value; }
         }
         private bool FlagTransferRequestPickCell
         {
@@ -62,7 +55,7 @@ namespace EQX.TemplateProject.Process
             get { return VirtualInput[(int)ETrayProcessInput.TRANSFER_PLACE_DONE]; }
         }
         #endregion
-        #region Constructors
+        #region Constructor
         public TrayProcess(Devices devices, VirtualIO virtualIO, RecipeList recipeList, TrayData trayData)
         {
             _devices = devices;
@@ -70,16 +63,12 @@ namespace EQX.TemplateProject.Process
             _recipeList = recipeList;
             _trayData = trayData;
         }
-
         #endregion
+
         #region Override Methods
-        public override bool ProcessToRun()
-        {
-            return base.ProcessToRun();
-        }
         public override bool ProcessOrigin()
         {
-            switch((ETrayProcessOriginStep)Step.OriginStep)
+            switch ((ETrayProcessOriginStep)Step.OriginStep)
             {
                 case ETrayProcessOriginStep.Start:
                     Log.Debug("Tray Origin Start");
@@ -88,7 +77,7 @@ namespace EQX.TemplateProject.Process
                 case ETrayProcessOriginStep.ClearFlags:
                     Log.Debug("Clear Flags");
                     _trayStatus = null;
-                    ((MappableOutputDevice<ETrayProcessOutput>)VirtualOutput).ClearOutputs();
+                    ClearFlags();
                     Step.OriginStep++;
                     break;
                 case ETrayProcessOriginStep.End:
@@ -99,9 +88,34 @@ namespace EQX.TemplateProject.Process
             }
             return true;
         }
+
+        public override bool ProcessToRun()
+        {
+            switch ((ETrayProcessToRunStep)Step.ToRunStep)
+            {
+                case ETrayProcessToRunStep.Start:
+                    Log.Debug("To Run Start");
+                    Step.RunStep = 0;
+                    Step.ToRunStep++;
+                    break;
+                case ETrayProcessToRunStep.Clear_Flags:
+                    Log.Debug("Clear Flags");
+                    _trayStatus = null;
+                    ClearFlags();
+                    Step.ToRunStep++;
+                    break;
+                case ETrayProcessToRunStep.End:
+                    Log.Debug("To Run End");
+                    Step.ToRunStep++;
+                    ProcessStatus = EProcessStatus.ToRunDone;
+                    break;
+            }
+            return true;
+        }
+
         public override bool ProcessRun()
         {
-            switch(Sequence)
+            switch (Sequence)
             {
                 case ESequence.Stop:
                     Wait(50);
@@ -121,47 +135,36 @@ namespace EQX.TemplateProject.Process
                 case ESequence.PreparePlaceCell:
                     Sequence_PreparePlaceCell();
                     break;
+                default:
+                    Sequence = ESequence.Stop;
+                    break;
             }
             return true;
         }
         #endregion
-        #region Sequences
-        private void Sequence_AutoRun()
+
+        #region Private Methods
+        private void ClearFlags()
         {
-            switch ((ETrayProcessAutoRunStep)Step.RunStep)
+            if (_virtualIO?.TrayProcessOutput is MappableOutputDevice<ETrayProcessOutput> output)
             {
-                case ETrayProcessAutoRunStep.Start:
-                    Log.Debug("Tray AutoRun Start");
-                    Step.RunStep++;
-                    break;
-                case ETrayProcessAutoRunStep.CheckTrayStatus:
-                    Sequence = ESequence.CheckTray;
-                    break;
-                case ETrayProcessAutoRunStep.WaitTransferRequest:
-                    if (FlagTransferRequestPickCell)
-                        Sequence = ESequence.PreparePickCell;
-                    else if (FlagTransferRequestPlaceCell)
-                        Sequence = ESequence.PreparePlaceCell;
-                    else
-                        Wait(50);
-                    break;
-                case ETrayProcessAutoRunStep.End:
-                    Sequence = ESequence.Stop;
-                    break;
+                output.ClearOutputs();
             }
         }
+        #endregion
+        #region Sequences
         private void Sequence_Ready()
         {
-            switch((ETrayProcessReadyStep)Step.RunStep)
+            switch ((ETrayProcessReadyStep)Step.RunStep)
             {
                 case ETrayProcessReadyStep.Start:
                     Log.Debug("Ready Start");
                     Step.RunStep++;
                     break;
                 case ETrayProcessReadyStep.ClearFlags:
-                    Log.Debug("Clear Flag");
                     _trayStatus = null;
-                    ((MappableOutputDevice<ETrayProcessOutput>)VirtualOutput).ClearOutputs(); 
+                    ClearFlags();
+                    Log.Debug("Clear Flag");
                     Step.RunStep++;
                     break;
                 case ETrayProcessReadyStep.CheckTrayRecipe:
@@ -178,59 +181,67 @@ namespace EQX.TemplateProject.Process
                     break;
             }
         }
+        private void Sequence_AutoRun()
+        {
+            switch ((ETrayProcessAutoRunStep)Step.RunStep)
+            {
+                case ETrayProcessAutoRunStep.Start:
+                    Log.Debug("Tray AutoRun Start");
+                    Step.RunStep++;
+                    break;
+                case ETrayProcessAutoRunStep.CheckTrayStatus:
+                    Sequence = ESequence.CheckTray;
+                    break;
+                case ETrayProcessAutoRunStep.WaitTransferRequest:
+                    if (FlagTransferRequestPickCell) Sequence = ESequence.PreparePickCell;
+                    else if (FlagTransferRequestPlaceCell) Sequence = ESequence.PreparePlaceCell;
+                    break;
+                case ETrayProcessAutoRunStep.End:
+                    Sequence = ESequence.Stop;
+                    break;
+            }
+        }
         private void Sequence_CheckTray()
-        { 
-            switch((ETrayProcessCheckTrayStep)Step.RunStep)
+        {
+            switch ((ETrayProcessCheckTrayStep)Step.RunStep)
             {
                 case ETrayProcessCheckTrayStep.Start:
                     Log.Debug("Check Tray Start");
                     Step.RunStep++;
                     break;
                 case ETrayProcessCheckTrayStep.InputTrayCheck:
-                    Log.Debug("Check Input Tray Presence");
-#if SIMULATION
-                    Wait(100);
-#else
                     Wait((int)(_recipeList.CommonRecipe.MaterialInputTimeout * 1000),
-                        () => _devices.Inputs.InputTrayDetect.Value);
-#endif
+                        () => InputTrayDetect);
+                    Log.Debug("Check Input Tray");
                     Step.RunStep++;
                     break;
                 case ETrayProcessCheckTrayStep.InputTrayCheck_Wait:
-#if !SIMULATION
                     if (WaitTimeOutOccurred)
                     {
                         RaiseAlarm(EAlarm.TransferInputTrayTimeout);
                         return;
                     }
-#endif
                     Log.Debug("Check Tray Input Done");
                     Step.RunStep++;
                     break;
                 case ETrayProcessCheckTrayStep.OutputTrayCheck:
-                    Log.Debug("Check Output Tray Presence");
-#if SIMULATION
-                    Wait(100);
-#else
                     Wait((int)(_recipeList.CommonRecipe.MaterialInputTimeout * 1000),
-                        () => _devices.Inputs.OutputTrayDetect.Value);
-#endif
+                        () => OutputTrayDetect);
+                    Log.Debug("Check Output Tray");
                     Step.RunStep++;
                     break;
                 case ETrayProcessCheckTrayStep.OutputTrayCheck_Wait:
-#if !SIMULATION
                     if (WaitTimeOutOccurred)
                     {
                         RaiseAlarm(EAlarm.TransferOutputTrayTimeout);
                         return;
                     }
-#endif
                     Log.Debug("Check Output Tray Done");
                     Step.RunStep++;
                     break;
                 case ETrayProcessCheckTrayStep.End:
-                    Log.Debug("Check Tray Done");
                     Sequence = ESequence.AutoRun;
+                    Log.Debug("Check Tray Done");
                     Step.RunStep = (int)ETrayProcessAutoRunStep.WaitTransferRequest;
                     break;
             }
@@ -240,60 +251,35 @@ namespace EQX.TemplateProject.Process
             switch((ETrayProcessPreparePickCellStep)Step.RunStep)
             {
                 case ETrayProcessPreparePickCellStep.Start:
-#if !SIMULATION
-                    if (!_devices.Inputs.InputTrayDetect.Value)
-                    {
-                        RaiseAlarm(EAlarm.TransferInputTrayTimeout);
-                        return;
-                    }
-#endif
-                    _trayStatus ??= _trayData.InputTray.Cells.FirstOrDefault(cell => cell.Status == ETrayStatus.Ready);
+                    _trayStatus = _trayData.InputTray.Cells.FirstOrDefault(cell => cell.Status == ETrayStatus.Ready);
                     if (_trayStatus == null)
                     {
                         RaiseAlarm(EAlarm.TrayInputEmpty);
-                        Wait(50);
                         break;
                     }
                     _trayStatus.Status = ETrayStatus.Working;
-                    Log.Debug("Input Tray cell Working");
                     FlagTrayPickCellReady = true;
-                    Wait((int)(_recipeList.CommonRecipe.ProcessHandshakeTimeout * 1000),
-                        () => FlagTransferPickDone);
+                    Log.Debug("Input Tray cell Working");
                     Step.RunStep++;
                     break;
                 case ETrayProcessPreparePickCellStep.WaitTransferDone:
-                    if (WaitTimeOutOccurred)
+                    if (!FlagTransferPickDone)
                     {
-                        RaiseAlarm(EAlarm.TrayPickTimeout);
-                        return;
-                    }
-                    if (_trayStatus == null || (_trayStatus.Status != ETrayStatus.Working && _trayStatus.Status != ETrayStatus.Fail))
-                    {
-                        RaiseAlarm(EAlarm.TransferPickFailed);
-                        return;
+                        Wait(20);
+                        break;
                     }
                     _trayStatus.Status = ETrayStatus.Pass;
-                    Log.Debug($"Input Tray cell Pass");
-                    _trayStatus = null;
-                    FlagTrayPickDone = true;
-                    Wait((int)(_recipeList.CommonRecipe.ProcessHandshakeTimeout * 1000),
-                        () => !FlagTransferRequestPickCell);
+                    FlagTrayPickCellReady = false;
                     Log.Debug("Transfer Pick Done");
                     Step.RunStep++;
                     break;
-                case ETrayProcessPreparePickCellStep.ClearFlag:
-                    if (WaitTimeOutOccurred)
-                    {
-                        RaiseAlarm(EAlarm.TrayPickTimeout);
-                        return;
-                    }
-                    FlagTrayPickCellReady = false;
-                    FlagTrayPickDone = false;
-                    Wait((int)(_recipeList.CommonRecipe.ProcessHandshakeTimeout * 1000),
-                        () => !FlagTransferPickDone);
-                    Step.RunStep++;
-                    break;
                 case ETrayProcessPreparePickCellStep.End:
+                    if (FlagTransferPickDone)
+                    {
+                        Wait(20);
+                        break;
+                    }
+                    Log.Debug("Pick Cell Done");
                     Sequence = ESequence.AutoRun;
                     Step.RunStep = (int)ETrayProcessAutoRunStep.WaitTransferRequest;
                     break;
@@ -301,69 +287,42 @@ namespace EQX.TemplateProject.Process
         }
         private void Sequence_PreparePlaceCell()
         {
-            switch((ETrayProcessPreparePlaceCellStep)Step.RunStep)
+            switch ((ETrayProcessPreparePlaceCellStep)Step.RunStep)
             {
                 case ETrayProcessPreparePlaceCellStep.Start:
-#if !SIMULATION
-                    if (!_devices.Inputs.OutputTrayDetect.Value)
-                    {
-                        RaiseAlarm(EAlarm.TransferOutputTrayTimeout);
-                        return;
-                    }
-#endif
-                    _trayStatus ??= _trayData.OutputTray.Cells.FirstOrDefault(cell => cell.Status == ETrayStatus.Ready);
-                    if (_trayStatus == null)
-                    {
+                    _trayStatus = _trayData.OutputTray.Cells.FirstOrDefault(cell => cell.Status == ETrayStatus.Ready);
+                    if (_trayStatus == null) 
+                    { 
                         RaiseAlarm(EAlarm.TrayOutputFull);
-                        Wait(50);
-                        break;
+                        break; 
                     }
                     _trayStatus.Status = ETrayStatus.Working;
-                    Log.Debug($"Output Tray cell Working");
                     FlagTrayPlaceCellReady = true;
-                    Wait((int)(_recipeList.CommonRecipe.ProcessHandshakeTimeout * 1000),
-                        () => FlagTransferPlaceDone);
                     Step.RunStep++;
                     break;
                 case ETrayProcessPreparePlaceCellStep.WaitTransferDone:
-                    if (WaitTimeOutOccurred)
+                    if (!FlagTransferPlaceDone)
                     {
-                        RaiseAlarm(EAlarm.TrayPlaceTimeout);
-                        return;
-                    }
-                    if (_trayStatus == null || (_trayStatus.Status != ETrayStatus.Working && _trayStatus.Status != ETrayStatus.Fail))
-                    {
-                        RaiseAlarm(EAlarm.TransferPlaceFailed);
-                        Wait(50);
+                        Wait(20);
                         break;
                     }
                     _trayStatus.Status = ETrayStatus.Pass;
-                    Log.Debug($"Output Tray cell {_trayStatus.Status}");
-                    _trayStatus = null;
-                    FlagTrayPlaceDone = true;
-                    Wait((int)(_recipeList.CommonRecipe.ProcessHandshakeTimeout * 1000),
-                        () => !FlagTransferRequestPlaceCell);
-                    Step.RunStep++;
-                    break;
-                case ETrayProcessPreparePlaceCellStep.ClearFlag:
-                    if (WaitTimeOutOccurred)
-                    {
-                        RaiseAlarm(EAlarm.TrayPlaceTimeout);
-                        return;
-                    }
                     FlagTrayPlaceCellReady = false;
-                    FlagTrayPlaceDone = false;
-                    Wait((int)(_recipeList.CommonRecipe.ProcessHandshakeTimeout * 1000),
-                        () => !FlagTransferPlaceDone);
+                    Log.Debug("Transfer Place Done");
                     Step.RunStep++;
                     break;
                 case ETrayProcessPreparePlaceCellStep.End:
+                    if (FlagTransferPlaceDone)
+                    {
+                        Wait(20);
+                        break;
+                    }
+                    Log.Debug("Place Cell Done");
                     Sequence = ESequence.AutoRun;
                     Step.RunStep = (int)ETrayProcessAutoRunStep.WaitTransferRequest;
                     break;
             }
         }
-       #endregion
+        #endregion
     }
-    
 }
