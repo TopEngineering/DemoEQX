@@ -1,51 +1,48 @@
 ﻿using EQX.Core.Common;
 using EQX.Core.InOut;
-using EQX.Process;
 using EQX.Core.Sequence;
 using EQX.Core.Vision;
 using EQX.Core.Vision.Algorithms;
 using EQX.Core.Vision.Grabber;
 using EQX.InOut.Virtual;
-using EQX.TemplateProject.Defines.Process.Step.VisionProcess;
-using System.Diagnostics;
+using EQX.Process;
 using EQX.TemplateProject.Defines;
-using EQX.TemplateProject.Defines.Cylinder;
 using EQX.TemplateProject.Defines.Devices;
-using EQX.TemplateProject.Recipe;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using EQX.TemplateProject.Defines.Process.Step.VisionProcess;
 using EQX.TemplateProject.Defines.Vision;
+using EQX.TemplateProject.Recipe;
 using EQX.Vision.Algorithms;
-using EQX.Vision.Algorithms.Helpers;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Configuration;
 using OpenCvSharp;
-using System.IO;
-using EQX.TemplateProject.Services;
+using OpenCvSharp.WpfExtensions;
+using System.Windows;
+using System.Windows.Media.Imaging;
 
 namespace EQX.TemplateProject.Process
 {
     public class VisionProcess : ProcessBase<ESequence>
     {
-        #region private
+        #region Privates
+        private const int VisionTimeoutMs = 10000;
+
         private readonly Devices _devices;
         private readonly VirtualIO _virtualIO;
         private readonly RecipeList _recipeList;
         private readonly CVisionAlignResults _visionAlignResults;
-        VisionAlignResult result;
-
+        private readonly IVisionFlowRepository _visionFlowRepository;
         private readonly ICamera? _camera;
-        private readonly IVisionFlow? _flow;
-        private ECylinder CurrentCylinder = ECylinder.PickHead1;
-        private readonly Stopwatch _timer = new();
-        private int RetryCount;
-        private CommonRecipe Recipe => _recipeList.CommonRecipe;
-        #endregion
-        #region Flags
 
+        private IVisionFlow? _activeFlow;
+        private GrabData? _grabData;
+        private int RetryCount;
+
+        private CommonRecipe Recipe => _recipeList.CommonRecipe;
+        private IVisionFlow? Flow1 => _visionFlowRepository.GetAll()
+            .FirstOrDefault(f => string.Equals(f.Name, "Picker 1", StringComparison.OrdinalIgnoreCase));
+        private IVisionFlow? Flow2 => _visionFlowRepository.GetAll()
+            .FirstOrDefault(f => string.Equals(f.Name, "Picker 2", StringComparison.OrdinalIgnoreCase));
+        #endregion
+
+        #region Flags
         private IDInputDevice VirtualInput => _virtualIO.VisionProcessInput;
         private IDOutputDevice VirtualOutput => _virtualIO.VisionProcessOutput;
         private bool FlagTransferRequestVisionInspect1
@@ -65,24 +62,21 @@ namespace EQX.TemplateProject.Process
             set { VirtualOutput[(int)EVisionProcessOutput.VISION_INSPECT2_DONE] = value; }
         }
         #endregion
-        #region IsBool
-        private bool IsCurrentHeadSkipped => CurrentCylinder switch
-        {
-            ECylinder.PickHead1 => Recipe.SkipCylinder1,
-            ECylinder.PickHead2 => Recipe.SkipCylinder2,
-            _ => false,
-        };
-        #endregion
-        #region Constructors
-        public VisionProcess(Devices devices, VirtualIO virtualIO, RecipeList recipeList,CVisionAlignResults visionAlignResults,
-            ICamera? camera = null, IVisionFlow? flow = null)
+
+        #region Constructor
+        public VisionProcess(Devices devices,
+            VirtualIO virtualIO,
+            RecipeList recipeList,
+            CVisionAlignResults visionAlignResults,
+            IVisionFlowRepository visionFlowRepository,
+            ICamera? camera = null)
         {
             _devices = devices;
             _virtualIO = virtualIO;
             _recipeList = recipeList;
             _visionAlignResults = visionAlignResults;
+            _visionFlowRepository = visionFlowRepository;
             _camera = camera;
-            _flow = flow;
         }
         #endregion
         #region Override Methods
@@ -104,16 +98,32 @@ namespace EQX.TemplateProject.Process
         }
         public override bool ProcessToRun()
         {
-            return base.ProcessToRun();
+            switch ((EVisionProcessToRunStep)Step.ToRunStep)
+            {
+                case EVisionProcessToRunStep.Start:
+                    Log.Debug("To Run Start");
+                    Step.ToRunStep++;
+                    break;
+                case EVisionProcessToRunStep.Clear_Flags:
+                    ClearFlags();
+                    Log.Debug("Clear Flags");
+                    Step.ToRunStep++;
+                    break;
+                case EVisionProcessToRunStep.End:
+                    Log.Debug("To Run End");
+                    Step.ToRunStep++;
+                    ProcessStatus = EProcessStatus.ToRunDone;
+                    break;
+            }
+            return true;
         }
+
         public override bool ProcessRun()
         {
-            switch(Sequence)
+            switch (Sequence)
             {
                 case ESequence.Stop:
-                    if (FlagTransferRequestVisionInspect1 || FlagTransferRequestVisionInspect2)
-                        Sequence = ESequence.Inspect;
-                    else Wait(50);
+                    Wait(50);
                     break;
                 case ESequence.Ready:
                     Sequence_Ready();
@@ -131,6 +141,61 @@ namespace EQX.TemplateProject.Process
             return true;
         }
         #endregion
+
+        #region Private Methods
+        private void ClearFlags()
+        {
+            if (_virtualIO?.VisionProcessOutput is MappableOutputDevice<EVisionProcessOutput> output)
+            {
+                output.ClearOutputs();
+            }
+        }
+
+        private void UpdateAlignResult(IVisionFlow? flow, VisionAlignResult target)
+        {
+            BitmapSource? preview = null;
+            double x = 0, y = 0, t = 0;
+            EVisionJudge judge = EVisionJudge.OK;
+
+            if (flow != null)
+            {
+                var keys = flow.Outputs?.Keys;
+                double scale = _recipeList.VisionRecipe.UnderVision_PixelSize > 0
+                    ? _recipeList.VisionRecipe.UnderVision_PixelSize / 1000.0
+                    : 1.0;
+
+                x = keys?.FirstOrDefault(k => k.Key == "OffsetX_px")?.Value is double ox && double.IsFinite(ox) ? ox * scale : 0;
+                y = keys?.FirstOrDefault(k => k.Key == "OffsetY_px")?.Value is double oy && double.IsFinite(oy) ? oy * scale : 0;
+                t = keys?.FirstOrDefault(k => k.Key == "Rotation_deg")?.Value is double rot && double.IsFinite(rot) ? rot : 0;
+                judge = keys?.FirstOrDefault(k => k.Key == "IsValidResult")?.Value is true ? EVisionJudge.OK : EVisionJudge.NG;
+
+                if (keys?.FirstOrDefault(k => k.Key == "AnnotatedImage")?.Value is Mat annotated && !annotated.IsDisposed && !annotated.Empty())
+                    preview = annotated.ToBitmapSource();
+                else if (keys?.FirstOrDefault(k => k.Type == typeof(Mat))?.Value is Mat mat && !mat.IsDisposed && !mat.Empty())
+                    preview = mat.ToBitmapSource();
+                else if (keys?.FirstOrDefault(k => k.Type == typeof(Image8Grey))?.Value is Image8Grey gray && !gray.IsDisposed && gray.Width > 0)
+                {
+                    using var grayMat = gray.ToMat();
+                    preview = grayMat.ToBitmapSource();
+                }
+            }
+            else if (_grabData?.ImageBuffer != null)
+            {
+                using var mat = new Mat(_grabData.Height, _grabData.Width, MatType.CV_8UC1);
+                mat.SetArray(_grabData.ImageBuffer);
+                preview = mat.ToBitmapSource();
+            }
+
+            preview?.Freeze();
+            target.X = x;
+            target.Y = y;
+            target.T = t;
+            target.Judge = judge;
+            target.NGMessage = judge == EVisionJudge.OK ? string.Empty : "Vision NG";
+            Application.Current?.Dispatcher.BeginInvoke(() => target.UpdatePreview(preview, x, y, t, judge, target.ImageName));
+        }
+        #endregion
+
         #region Sequences
         private void Sequence_Ready()
         {
@@ -147,8 +212,7 @@ namespace EQX.TemplateProject.Process
                     break;
                 case EVisionProcessReadyStep.CheckCameraConnection:
                     Log.Debug("Check Camera Connection");
-#if !SIMULATION
-                    if (_camera == null || _flow == null)
+                    if (_camera == null)
                     {
                         RaiseAlarm(EAlarm.VisionCameraNotConfigured);
                         break;
@@ -158,7 +222,6 @@ namespace EQX.TemplateProject.Process
                         RaiseAlarm(EAlarm.VisionCameraDisconnected);
                         break;
                     }
-#endif
                     Step.RunStep++;
                     break;
                 case EVisionProcessReadyStep.End:
@@ -169,7 +232,7 @@ namespace EQX.TemplateProject.Process
         }
         private void Sequence_AutoRun()
         {
-        switch((EVisionProcessAutoRunStep)Step.RunStep)
+            switch ((EVisionProcessAutoRunStep)Step.RunStep)
             {
                 case EVisionProcessAutoRunStep.Start:
                     Log.Debug("Vision AutoRun Start");
@@ -189,6 +252,7 @@ namespace EQX.TemplateProject.Process
                     break;
             }
         }
+
         private void Sequence_VisionCheck()
         {
             switch ((EVisionProcessCheckStep)Step.RunStep)
@@ -208,156 +272,159 @@ namespace EQX.TemplateProject.Process
                     Log.Debug("Transfer Request Inspect");
                     Step.RunStep++;
                     break;
-                case EVisionProcessCheckStep.SetCurrentHead:
-                    CurrentCylinder = ECylinder.PickHead1;
-                    if (!Recipe.SkipCylinder1)
+                case EVisionProcessCheckStep.ImageGrab1:
+                    if (Recipe.SkipCylinder1 || !FlagTransferRequestVisionInspect1)
                     {
-                        Step.RunStep = (int)EVisionProcessCheckStep.ImageGrab;
+                        Step.RunStep = (int)EVisionProcessCheckStep.ImageGrab2;
                         break;
                     }
-                        Step.RunStep = (int)EVisionProcessCheckStep.UpdateCurrentHead;
-                        break;
-                case EVisionProcessCheckStep.ImageGrab:
-                    if ((CurrentCylinder == ECylinder.PickHead1 && !FlagTransferRequestVisionInspect1) ||
-                        (CurrentCylinder == ECylinder.PickHead2 && !FlagTransferRequestVisionInspect2))
+                    if (_camera?.IsConnected != true)
                     {
-                        Wait(20);
+                        RaiseAlarm(EAlarm.VisionCameraDisconnected);
                         break;
                     }
-                    Log.Debug("Image Grab");
+                    _grabData = _camera.GrabSingle();
+                    Log.Debug($"Image Grab 1 ({_grabData.Width}x{_grabData.Height})");
                     Step.RunStep++;
                     break;
-                case EVisionProcessCheckStep.ImageGrab_Wait:
-                    if (CurrentCylinder == ECylinder.PickHead1)
-                    {
-                        Step.RunStep = (int)EVisionProcessCheckStep.VisionInspect1;
-                    }
-                    else
-                    {
-                        Step.RunStep = (int)EVisionProcessCheckStep.VisionInspect2;
-                    }
-#if !SIMULATION
-                    if (WaitTimeOutOccurred)
+                case EVisionProcessCheckStep.ImageGrab1_Wait:
+                    if (_grabData?.ImageBuffer == null)
                     {
                         RaiseAlarm(EAlarm.ImageGrabTimeOut);
                         break;
                     }
-#endif
-                    Log.Debug("Image Grab Done");
+                    Log.Debug("Image Grab 1 Done");
+                    Step.RunStep++;
                     break;
                 case EVisionProcessCheckStep.VisionInspect1:
-                    if (Recipe.SkipCylinder1)
+                    _activeFlow = Flow1;
+                    if (_activeFlow != null)
                     {
-                        Step.RunStep++;
-                        break;
+                        if (_activeFlow.VisionTools.OfType<GrabTool>().FirstOrDefault() is { } grab1 && _camera != null)
+                        {
+                            grab1.Camera = _camera;
+                            grab1.Parameters["IsUseCamera"] = true;
+                            grab1.Parameters["IsUseDataBase"] = false;
+                        }
+                        _ = _activeFlow.RunAsync(VisionTimeoutMs);
+                        Wait(VisionTimeoutMs + 1000, () => _activeFlow.State != ERunState.Running);
                     }
                     Log.Debug("Vision Inspect 1");
-#if SIMULATION
-                    StartSimulationInspect(ECylinder.PickHead1);
-#endif
                     Step.RunStep++;
                     break;
                 case EVisionProcessCheckStep.VisionInspect1_Wait:
-                    if (Recipe.SkipCylinder1)
-                    {
-                        Step.RunStep++;
-                        break;
-                    }
-#if !SIMULATION
-                    if(WaitTimeOutOccurred)
+                    if (_activeFlow != null && (WaitTimeOutOccurred || _activeFlow.State != ERunState.Done))
                     {
                         RaiseAlarm(EAlarm.VisionInspectTimeOut);
                         break;
                     }
-#endif
-#if SIMULATION
-                    _visionAlignResults.VisionAlignResult1.Judge = EVisionJudge.OK;
-#endif
+                    UpdateAlignResult(_activeFlow, _visionAlignResults.VisionAlignResult1);
                     Log.Debug("Vision Inspect 1 Done");
                     Step.RunStep++;
                     break;
-                case EVisionProcessCheckStep.VisionInspect2:
-                    if (CurrentCylinder == ECylinder.PickHead1)
+                case EVisionProcessCheckStep.VisionRetryCheck1:
+                    if (_visionAlignResults.VisionAlignResult1.Judge == EVisionJudge.NG &&
+                        RetryCount < _recipeList.VisionRecipe.RetryCount)
                     {
-                        Step.RunStep = (int)EVisionProcessCheckStep.VisionRetryCheck;
+                        RetryCount++;
+                        Step.RunStep = (int)EVisionProcessCheckStep.ImageGrab1;
                         break;
                     }
+                    Log.Debug("Vision Retry Check 1");
+                    Step.RunStep++;
+                    break;
+                case EVisionProcessCheckStep.ResultUpdate1:
+                    var judge1 = _visionAlignResults.VisionAlignResult1.Judge;
+                    Application.Current?.Dispatcher.BeginInvoke(() => _visionAlignResults.RecordJudge(judge1));
+                    FlagVisionInspect1Done = true;
+                    RetryCount = 0;
+                    Log.Debug($"Result Update 1 ({judge1})");
+                    Step.RunStep++;
+                    break;
+                case EVisionProcessCheckStep.ImageGrab2:
                     if (Recipe.SkipCylinder2)
                     {
-                        Step.RunStep++;
+                        Step.RunStep = (int)EVisionProcessCheckStep.Vision_CheckDone;
                         break;
                     }
+                    if (!FlagTransferRequestVisionInspect2)
+                    {
+                        Wait(20);
+                        break;
+                    }
+                    if (_camera == null || !_camera.IsConnected)
+                    {
+                        RaiseAlarm(EAlarm.VisionCameraDisconnected);
+                        break;
+                    }
+                    _grabData = null;
+                    try
+                    {
+                        _grabData = _camera.GrabSingle();
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Error($"Image Grab 2 failed: {ex.Message}", ex);
+                        RaiseAlarm(EAlarm.ImageGrabTimeOut);
+                        break;
+                    }
+                    Log.Debug($"Image Grab 2 ({_grabData.Width}x{_grabData.Height})");
+                    Step.RunStep++;
+                    break;
+                case EVisionProcessCheckStep.ImageGrab2_Wait:
+                    if (_grabData?.ImageBuffer == null)
+                    {
+                        RaiseAlarm(EAlarm.ImageGrabTimeOut);
+                        break;
+                    }
+                    Log.Debug("Image Grab 2 Done");
+                    Step.RunStep++;
+                    break;
+                case EVisionProcessCheckStep.VisionInspect2:
+                    _activeFlow = Flow2;
+                    if (_activeFlow != null)
+                    {
+                        if (_activeFlow.VisionTools.OfType<GrabTool>().FirstOrDefault() is { } grab2 && _camera != null)
+                        {
+                            grab2.Camera = _camera;
+                            grab2.Parameters["IsUseCamera"] = true;
+                            grab2.Parameters["IsUseDataBase"] = false;
+                        }
+                        _ = _activeFlow.RunAsync(VisionTimeoutMs);
+                        Wait(VisionTimeoutMs + 1000, () => _activeFlow.State != ERunState.Running);
+                    }
                     Log.Debug("Vision Inspect 2");
-#if SIMULATION
-                    StartSimulationInspect(ECylinder.PickHead2);
-#endif
                     Step.RunStep++;
                     break;
                 case EVisionProcessCheckStep.VisionInspect2_Wait:
-                    if (Recipe.SkipCylinder2)
-                    {
-                        Step.RunStep++;
-                        break;
-                    }
-#if !SIMULATION
-                    if (WaitTimeOutOccurred)
+                    if (_activeFlow != null && (WaitTimeOutOccurred || _activeFlow.State != ERunState.Done))
                     {
                         Log.Error("Vision Inspect 2 timeout");
                         RaiseAlarm(EAlarm.VisionInspectTimeOut);
                         break;
                     }
-#endif
-#if SIMULATION
-                    _visionAlignResults.VisionAlignResult2.Judge = EVisionJudge.OK;
-#endif
+                    UpdateAlignResult(_activeFlow, _visionAlignResults.VisionAlignResult2);
                     Log.Debug("Vision Inspect 2 Done");
                     Step.RunStep++;
                     break;
-                case EVisionProcessCheckStep.VisionRetryCheck:
-                    if (CurrentCylinder == ECylinder.PickHead1)
-                        result = _visionAlignResults.VisionAlignResult1;
-                    else
-                        result = _visionAlignResults.VisionAlignResult2;
-                    if (result.Judge == EVisionJudge.OK)
+                case EVisionProcessCheckStep.VisionRetryCheck2:
+                    if (_visionAlignResults.VisionAlignResult2.Judge == EVisionJudge.NG &&
+                        RetryCount < _recipeList.VisionRecipe.RetryCount)
                     {
-                        Step.RunStep++;
+                        RetryCount++;
+                        Step.RunStep = (int)EVisionProcessCheckStep.ImageGrab2;
                         break;
                     }
-                    else if (result.Judge == EVisionJudge.NG)
-                    {
-                        if (RetryCount < _recipeList.VisionRecipe.RetryCount)
-                        {
-                            RetryCount++;
-                            Step.RunStep = (int)EVisionProcessCheckStep.ImageGrab;
-                            break;
-                        }
-                            Log.Debug("Vision Result NG");
-                            Step.RunStep++;
-                            break;
-                    }    
-                    Log.Debug("Vision Retry Check");
+                    Log.Debug("Vision Retry Check 2");
                     Step.RunStep++;
                     break;
-                case EVisionProcessCheckStep.ResultUpdate:
-                    if (CurrentCylinder == ECylinder.PickHead1)
-                        FlagVisionInspect1Done = true;
-                    else
-                        FlagVisionInspect2Done = true;
-                    Log.Debug("Result Update");
+                case EVisionProcessCheckStep.ResultUpdate2:
+                    var judge2 = _visionAlignResults.VisionAlignResult2.Judge;
+                    Application.Current?.Dispatcher.BeginInvoke(() => _visionAlignResults.RecordJudge(judge2));
+                    FlagVisionInspect2Done = true;
+                    RetryCount = 0;
+                    Log.Debug($"Result Update 2 ({judge2})");
                     Step.RunStep++;
-                    break;
-                case EVisionProcessCheckStep.UpdateCurrentHead:
-                    if (CurrentCylinder == ECylinder.PickHead1 && !Recipe.SkipCylinder2)
-                    {
-                        CurrentCylinder = ECylinder.PickHead2;
-                        RetryCount = 0;
-                        Log.Debug($"Under Vision Start");
-                        Step.RunStep = (int)EVisionProcessCheckStep.ImageGrab;
-                    }
-                    else
-                    {
-                        Step.RunStep = (int)EVisionProcessCheckStep.Vision_CheckDone;
-                    }
                     break;
                 case EVisionProcessCheckStep.Vision_CheckDone:
                     Log.Debug("Vision Check Done");
@@ -369,9 +436,7 @@ namespace EQX.TemplateProject.Process
                         Wait(20);
                         break;
                     }
-                    ((MappableOutputDevice<EVisionProcessOutput>)VirtualOutput).ClearOutputs();
-                    FlagVisionInspect1Done = false;
-                    FlagVisionInspect2Done = false;
+                    ClearFlags();
                     Log.Debug("Vision Clear Flag");
                     Step.RunStep++;
                     break;
@@ -386,96 +451,6 @@ namespace EQX.TemplateProject.Process
                     break;
             }
         }
-#endregion
-
-        #region Simulation Vision Helpers
-#if SIMULATION
-        private const int FlowTimeoutMs = 10000;
-        private static readonly HashSet<string> ImageExtensions = new(StringComparer.OrdinalIgnoreCase)
-            { ".bmp", ".jpg", ".jpeg", ".png", ".tif", ".tiff" };
-
-        private void StartSimulationInspect(ECylinder head)
-        {
-            if (Recipe.SkipVisionCheck) return;
-            try
-            {
-                var flow = ResolveFlowForHead(head);
-                string image = PrepareGrabTool(flow);
-                _ = flow.RunAsync(FlowTimeoutMs);
-                Wait(FlowTimeoutMs, () => flow.State != ERunState.Running);
-                Log.Info($"Simulation image source: {flow.Name} | {image}");
-            }
-            catch (Exception ex)
-            {
-                Log.Error($"Could not load the simulation image for {head}.", ex);
-            }
-        }
-
-        private IVisionFlow ResolveFlowForHead(ECylinder head)
-        {
-            var services = App.AppHost?.Services
-                ?? throw new InvalidOperationException("Application services are not available.");
-            var repository = services.GetRequiredService<IVisionFlowRepository>();
-            var flows = repository.GetAll();
-            if (!flows.Any())
-            {
-                var configuration = services.GetRequiredService<IConfiguration>();
-                var selector = services.GetRequiredService<RecipeSelector>();
-                string? root = configuration["Folders:RecipeFolder"];
-                string? recipe = selector.RecipeSetting?.CurrentRecipe;
-                var loaded = new List<IVisionFlow>();
-                if (!string.IsNullOrWhiteSpace(root) && !string.IsNullOrWhiteSpace(recipe))
-                {
-                    foreach (string name in new[] { "Picker 1", "Picker 2" })
-                    {
-                        string path = Path.Combine(root, recipe, "VisionFlow", name.Replace(" ", "") + ".json");
-                        if (!File.Exists(path)) continue;
-                        try
-                        {
-                            var flow = SerializeHelper.LoadVisionFlow(path);
-                            if (flow is VisionFlow editable) editable.Name = name;
-                            loaded.Add(flow);
-                        }
-                        catch (Exception ex) { Log.Error($"Could not load vision flow '{name}'.", ex); }
-                    }
-                }
-                if (loaded.Count > 0) repository.Init(loaded);
-                flows = repository.GetAll();
-                if (!flows.Any() && _flow != null) return _flow;
-            }
-
-            string expected = head == ECylinder.PickHead1 ? "Picker 1" : "Picker 2";
-            return flows.FirstOrDefault(f => string.Equals(f.Name, expected, StringComparison.OrdinalIgnoreCase))
-                ?? throw new InvalidOperationException($"No vision flow configured for {expected}.");
-        }
-
-        private static string PrepareGrabTool(IVisionFlow flow)
-        {
-            var grab = flow.VisionTools.OfType<GrabTool>().FirstOrDefault()
-                ?? throw new InvalidOperationException($"Flow '{flow.Name}' has no GrabTool.");
-            grab.Parameters["IsUseCamera"] = false;
-            grab.Parameters["IsUseDataBase"] = true;
-            grab.Parameters["ReadMode"] = ImreadModes.Grayscale;
-            VisionImageFiles.PrepareSource(grab);
-
-            if (Convert.ToBoolean(grab.Parameters["IsUseFolder"]))
-            {
-                string folder = Convert.ToString(grab.Parameters["FolderPath"]) ?? string.Empty;
-                var files = Directory.Exists(folder)
-                    ? Directory.EnumerateFiles(folder)
-                        .Where(f => ImageExtensions.Contains(Path.GetExtension(f)))
-                        .OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToArray()
-                    : Array.Empty<string>();
-                if (files.Length == 0) throw new InvalidOperationException($"No images in folder '{folder}'.");
-                int index = Convert.ToInt32(grab.Parameters["FolderIndex"]);
-                return Path.GetFileName(files[((index % files.Length) + files.Length) % files.Length]);
-            }
-
-            string path = Convert.ToString(grab.Parameters["ImagePath"]) ?? string.Empty;
-            if (!File.Exists(path)) throw new FileNotFoundException("No valid simulation image configured.", path);
-            return Path.GetFileName(path);
-        }
-#endif
         #endregion
     }
 }
